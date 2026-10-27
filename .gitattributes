@@ -6,3 +6,6 @@ resources/robots/go2/mjcf/assets/*.obj -diff
 
 # Unified patches preserve upstream whitespace in their context lines.
 docker/*.patch -whitespace
+
+# Retain the official URDF bytes for provenance.
+resources/robots/go2/urdf/go2_source.urdf -whitespace

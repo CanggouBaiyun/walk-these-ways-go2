@@ -97,5 +97,30 @@
   "local_scene": {
     "path": "mjcf/scene.xml",
     "description": "Project-authored flat-ground wrapper around the unmodified upstream robot model."
+  },
+  "urdf": {
+    "repository": "https://github.com/unitreerobotics/unitree_ros",
+    "revision": "7919cba47a3f68888f3b084945b0ffbf3bb3763a",
+    "license": "BSD-3-Clause; see LICENSE.unitree_ros",
+    "files": [
+      {
+        "path": "urdf/go2_source.urdf",
+        "upstream_path": "robots/go2_description/urdf/go2_description.urdf",
+        "sha256": "7d19fe48e2e689ee1a032ab99f2a4a8b671d87e73de48d3e65811682a5b48b9e"
+      },
+      {
+        "path": "LICENSE.unitree_ros",
+        "upstream_path": "LICENSE",
+        "sha256": "2b794acf1e250f5545ae5a47d81e5685ea5488ce077d1087ed8be5f81e9ba5c0"
+      }
+    ],
+    "generated": {
+      "path": "urdf/go2_primitives.urdf",
+      "sha256": "f0ef2075388b105f26cf75249a6bb73dab99e5aaef74dd892f426e4d92065762",
+      "generator": "scripts/prepare_go2_urdf.py",
+      "changes": "Replace mesh visuals with copies of primitive collision geometry; retain all other XML elements."
+    },
+    "total_mass_kg": 16.087,
+    "note": "Official URDF revision differs from the MuJoCo model; do not assume identical inertias across the two sources."
   }
 }

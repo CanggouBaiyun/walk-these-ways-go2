@@ -2,7 +2,7 @@
 
 在宇树 Go2 平台上独立复现 [Walk These Ways: Tuning Robot Control for Generalization with Multiplicity of Behavior](https://proceedings.mlr.press/v205/margolis23a/margolis23a.pdf)。目标是训练能够跟踪速度指令，并通过步态、频率、机身姿态和抬脚高度等参数调节行为的四足控制策略。
 
-项目处于开发初期，当前提供 Go2 模型及关节与执行器映射检查。目录职责与 Go2 参考项目对应：
+项目处于开发初期，当前提供 Go2 模型、环境检查及关节与执行器映射检查。目录职责与 Go2 参考项目对应：
 
 ```text
 go2_gym/          仿真环境、机器人配置和奖励
@@ -24,7 +24,7 @@ python -m scripts.test
 
 也可在独立 Python 环境中通过 `pip install -e '.[model-check]'` 安装项目和模型检查依赖。检查使用项目内的 Go2 MJCF，输出 SDK2 关节顺序与仿真索引，成功时显示 `PASS`；当前入口只检查模型和映射。
 
-Go2 模型来自 Unitree，版本及文件校验值见 [SOURCE.json](resources/robots/go2/SOURCE.json)，许可证见 [LICENSE](resources/robots/go2/LICENSE)。
+Go2 模型来自 Unitree，版本、文件校验值及各来源的许可证位置见 [SOURCE.json](resources/robots/go2/SOURCE.json)。
 
 详细计划、学习安排和工作记录见 [REPRODUCTION.md](REPRODUCTION.md)。
 

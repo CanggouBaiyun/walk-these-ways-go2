@@ -15,7 +15,7 @@
 - [x] M0：本地 Git、GitHub 空仓库、首次提交和推送。
 - [x] M2 前半段：5070 Ti 容器内的原生 CUDA、PyTorch 运算和 SM120 CUDA 扩展检查。
 - [ ] M1：PPO / RSL-RL 基础与复现规格。
-- [ ] M2：5070 Ti 上的训练环境通过实际仿真验证。
+- [x] M2：5070 Ti 上的基础 GPU 仿真环境验收（PyTorch、gymtorch、GPU PhysX、GPU pipeline）。
 - [ ] M3：单机器人仿真与 PD 动作接口。
 - [ ] M4：并行环境、重置与观测接口。
 - [ ] M5：单一小跑 PPO 基线。
@@ -109,7 +109,7 @@ git push -u origin main
 - [x] CUDA 基础容器中执行 GPU 查询。
 - [x] Python 3.8 / CUDA 12.8 开发镜像构建与原生 SM120 CUDA 运算。
 - [x] Python 3.8 / PyTorch CUDA 张量运算、反向传播、Adam 和 SM120 CUDA 扩展编译运行。
-- [ ] Isaac Gym GPU PhysX 与 GPU pipeline 连续步进。
+- [x] Isaac Gym GPU PhysX 与 GPU pipeline：1、16、128 个环境连续步进、碰撞和张量重置。
 
 按 [Docker 官方 Ubuntu 安装说明](https://docs.docker.com/engine/install/ubuntu/) 和 [NVIDIA Container Toolkit 安装说明](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) 准备了两个脚本。在宿主机终端、项目根目录执行：
 
@@ -194,7 +194,7 @@ PASS: Isaac Gym GPU PhysX + GPU pipeline, 128 envs, 390 steps, contacts and rese
 
 任一组失败即停止，不自动切换 CPU；仿真日志另存至脚本打印的 `/tmp/wtw-isaacgym.*.log`，便于检查原生库错误。计时包含状态刷新及验证开销，仅为本次基础测试的观测值，不能作为 Go2 训练吞吐。安装包位于其他目录时可使用 `sudo env WTW_ISAACGYM_DIR=/完整路径/isaacgym bash docker/build_isaacgym.sh`。
 
-脚本依据本地官方安装文档、Tensor API 文档和示例编写，尚待宿主机实际构建和 GPU 仿真验证。PyTorch 检查通过不代表旧 PhysX 在 5070 Ti 上已经兼容；以上检查通过后，再导入 Go2 模型并验证关节控制。
+2026-10-27 已读取使用者运行留下的完整日志 `/tmp/wtw-isaacgym.Dqe3pr.log`：三组均出现上述 PASS；原生启动日志明确显示 `Using GPU PhysX`、`Physics Device: cuda:0` 和 `GPU Pipeline: enabled`。三组状态张量均位于 `cuda:0`，方块最终高度为 `0.1000 m`，接触及重置检查通过；gymtorch 首次编译成功，后续进程复用缓存。基础 GPU 仿真环境验收通过，下一步验证 Go2 关节系统；该结果还不代表机器人训练或站立已完成。
 
 1. 检查宿主机 GPU、驱动、Docker 与 NVIDIA Container Toolkit，记录结果。
 2. 参考本地教程，验证 CUDA 12.8 容器、Python 3.8 和源码编译 PyTorch 的组合；补丁、版本和编译命令写进构建文件，版本以实际构建结果为准。
@@ -207,6 +207,30 @@ PASS: Isaac Gym GPU PhysX + GPU pipeline, 128 envs, 390 steps, contacts and rese
 **验收：在 5070 Ti 上确认 GPU 物理仿真和张量管线持续运行。** 若日志证实旧 PhysX 不兼容，先定位具体库与错误，再改用 Isaac Lab，并在本页记录迁移差异。M1 和模型检查可继续推进，不必等待大型编译结束。
 
 ## M3：建立单机器人模型与控制接口
+
+### 当前步骤：URDF 导入与固定机身关节测试
+
+官方本地 `docs/_sources/programming/assets.rst.txt` 说明 Isaac Gym 的 MJCF 导入器仅支持基本几何体，不支持网格。因此另行保留 [宇树官方 Go2 URDF](https://github.com/unitreerobotics/unitree_ros/blob/7919cba47a3f68888f3b084945b0ffbf3bb3763a/robots/go2_description/urdf/go2_description.urdf)，固定提交 `7919cba47a3f68888f3b084945b0ffbf3bb3763a`，位置为 `resources/robots/go2/urdf/go2_source.urdf`，许可证为同目录上级的 `LICENSE.unitree_ros`，来源及哈希追加在 `SOURCE.json`。该文件 Git blob SHA 与官方一致。
+
+`scripts/prepare_go2_urdf.py` 从原件生成 `go2_primitives.urdf`，仅把网格视觉元素换成碰撞几何的可视化副本，避免初期测试依赖 DAE 网格。已用规范化 XML 核对：去掉视觉元素后，两文件的其他 XML 完全一致；没有残留网格引用。原件总质量为 `16.087 kg`。该 URDF 和先前 MuJoCo MJCF 来自不同官方仓库及版本，不能默认惯量完全一致；后续跨仿真器对照时需统一物理模型。
+
+运行下一项检查：
+
+```bash
+sudo bash docker/check_go2_joints.sh
+```
+
+脚本复用已验证的 Isaac Gym 镜像，将本项目以只读方式挂载到 `/workspace`，无需重建镜像。`scripts/check_go2_joints.py` 用 GPU PhysX 导入单个 Go2，按名称建立 SDK2 → 仿真器关节索引，核对 12 个关节的上下限与力矩限幅、导入后的总质量和足端名称。机身固定，关闭重力和自碰撞，以隔离检查关节控制；不加入地面。状态张量必须位于 CUDA，位置驱动关闭，显式计算 `tau = clip(20 * (q_des - q) - 0.5 * dq, -tau_max, tau_max)`。每个 SDK2 关节依次增加 `0.05 rad`，其余关节保持初始角度，检查实际角度响应和跟踪误差。初始角度每腿为 `(0, 0.8, -1.5) rad`，这些增益及姿态仅为仿真关节检查参数。
+
+已通过 Python 3.8 / Bash 语法检查。另在本机 MuJoCo 中加载该 URDF，固定基座、关闭重力与接触，核对 12 个自由度并执行同样的 12 次 PD 小阶跃；最大跟踪误差约 `0.000003 rad`。这个 CPU 检查用于检查姿态、参数和模型文件，不能替代 PhysX 中的质量/限位核对或 GPU 关节测试；MuJoCo 对固定基座及固定子体的处理也不同，不用其固定模型的质量和替代 URDF 总质量。
+
+GPU 关节测试尚待使用者运行，预期最后出现：
+
+```text
+PASS: Go2 URDF import, mass/limits, SDK joint mapping and 12 GPU PD responses
+```
+
+日志保存在脚本打印的 `/tmp/wtw-go2-joints.*.log`。通过后再进行自由基座、有重力和地面接触的 PD 站立及动作方向可视化，M3 此时仍未全部完成。
 
 1. 固定 Go2 模型来源与版本，核对 URDF/MJCF 的质量惯量、碰撞体、关节限位和足端名称。
 2. 统一顺序为 SDK2 的 FR、FL、RR、RL，每条腿 hip、thigh、calf；通过名称映射仿真器内部索引。
