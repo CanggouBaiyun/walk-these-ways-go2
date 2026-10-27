@@ -95,5 +95,5 @@ systemctl enable docker
 systemctl restart docker
 docker --version
 nvidia-ctk --version
-docker info --format '{{json .Runtimes}}'
+docker info --format 'Available runtimes: {{range $name, $runtime := .Runtimes}}{{$name}} {{end}}'
 echo "Host tools installed. Next: sudo bash docker/check_gpu.sh"

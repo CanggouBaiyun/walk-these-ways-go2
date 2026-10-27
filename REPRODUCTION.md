@@ -101,7 +101,13 @@ git push -u origin main
 
 ### 宿主机基线与安装入口
 
-2026-10-27 已检查：Ubuntu 24.04.4 amd64，RTX 5070 Ti，驱动 `580.178.04`，显存 `16303 MiB`，内存约 46 GiB，项目磁盘可用约 1.6 TiB。宿主机 GPU 查询成功；检查时 Docker 和 NVIDIA Container Toolkit 尚未安装，Isaac Gym 安装包尚未下载。
+2026-10-27 已检查：Ubuntu 24.04.4 amd64，RTX 5070 Ti，驱动 `580.178.04`，显存 `16303 MiB`，内存约 46 GiB，项目磁盘可用约 1.6 TiB。宿主机 GPU 查询成功。使用者在本机终端执行安装脚本后的日志确认：Docker CE `29.9.2`、Containerd `2.4.2`、NVIDIA Container Toolkit `1.20.1` 已安装，Docker 的 `nvidia` runtime 已注册。
+
+- [x] 宿主机 GPU 和驱动可用。
+- [x] Docker CE / NVIDIA Container Toolkit 安装及 runtime 配置。
+- [ ] CUDA 基础容器中执行 GPU 查询。
+- [ ] Python 3.8 / PyTorch CUDA 张量运算。
+- [ ] Isaac Gym GPU PhysX 与 GPU pipeline 连续步进。
 
 按 [Docker 官方 Ubuntu 安装说明](https://docs.docker.com/engine/install/ubuntu/) 和 [NVIDIA Container Toolkit 安装说明](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) 准备了两个脚本。在宿主机终端、项目根目录执行：
 
@@ -112,7 +118,7 @@ sudo bash docker/check_gpu.sh
 
 第一个脚本配置官方 apt 源，安装 Docker CE 和 NVIDIA Container Toolkit，并配置 GPU runtime；检测到已有冲突包时会停止，不自动卸载容器服务。第二个脚本用 CUDA 12.8 基础镜像执行 `nvidia-smi`，只验证容器 GPU 透传，不能据此认定 PyTorch 和 GPU PhysX 已通过。
 
-两个脚本已通过 Bash 语法检查。自动安装尝试因宿主机 `sudo` 需要密码而在脚本执行前停止，尚未安装或更改系统配置；需要使用者在宿主机终端执行上述命令并完成本地认证，之后再记录实际安装版本与 GPU 透传结果。
+两个脚本已通过 Bash 语法检查。最初的自动安装尝试因宿主机 `sudo` 需要密码而停止，随后由使用者在本机终端完成安装。当前代理执行容器检查仍需要本地 sudo 认证，使用者下一步运行 `sudo bash docker/check_gpu.sh`；安装日志开头的 GPU 查询来自宿主机，尚不能替代容器内的 GPU 透传结果。
 
 Isaac Gym Preview 4 需由使用者从 [NVIDIA 官方下载页](https://developer.nvidia.com/isaac-gym/download) 登录并接受许可后下载，安装包放到本地 `downloads/`。该目录已被 Git 忽略。容器 GPU 透传通过后，再进入 Python 3.8 / PyTorch 源码编译与 Isaac Gym 安装。
 
