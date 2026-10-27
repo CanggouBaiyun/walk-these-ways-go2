@@ -1,0 +1,20 @@
+ARG WTW_TORCH_IMAGE=wtw-go2:torch231-cu128-py38
+FROM ${WTW_TORCH_IMAGE}
+
+ENV PYTHONUNBUFFERED=1
+# Keep Bash on the system's versioned terminal library when Conda is on the
+# library search path. This removes the warning seen in the PyTorch check.
+RUN test -r /usr/lib/x86_64-linux-gnu/libtinfo.so.6 \
+    && ln -sfn /usr/lib/x86_64-linux-gnu/libtinfo.so.6 /opt/conda/lib/libtinfo.so.6
+COPY requirements-isaacgym.txt /tmp/requirements-isaacgym.txt
+RUN python -m pip install --no-cache-dir -r /tmp/requirements-isaacgym.txt
+# Named local context: the licensed package is supplied by the user and kept
+# outside Git. Reuse the already verified local PyTorch image as the base.
+COPY --from=isaacgym / /opt/isaacgym/
+RUN python -m pip install --no-deps --no-build-isolation -e /opt/isaacgym/python \
+    && python -c 'from importlib.metadata import version; from packaging.version import Version; assert Version(version("isaacgym")) == Version("1.0.preview4"); assert version("torch") == "2.3.1+cu128sm120"; print("Isaac Gym:", version("isaacgym"))'
+RUN python -c 'import hashlib,json,pathlib; root=pathlib.Path("/opt/isaacgym"); names=["python/setup.py","python/LICENSE.txt","python/isaacgym/_bindings/linux-x86_64/gym_38.so","python/isaacgym/_bindings/linux-x86_64/libPhysXGpu_64.so","python/isaacgym/_bindings/src/gymtorch/gymtorch.cpp"]; print(json.dumps({"source":"NVIDIA Isaac Gym Preview 4, local package", "files":{name:hashlib.sha256((root/name).read_bytes()).hexdigest() for name in names}},indent=2))' \
+    > /opt/wtw/isaacgym-source.json
+COPY check_isaacgym.py /opt/wtw/check_isaacgym.py
+WORKDIR /workspace
+CMD ["/bin/bash"]

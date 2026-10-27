@@ -167,7 +167,34 @@ PASS: SM120 CUDA extension compiled and ran
 
 启动时另有 Bash 加载 Conda `libtinfo.so.6` 的版本信息警告，未阻止这次运行或两项 GPU 测试。当前 PyTorch 阶段通过；扩展测试验证了后续 gymtorch 所需的基础编译能力，Isaac Gym 自身仍需单独安装并测试 GPU PhysX，M2 尚未全部完成。
 
-下一步获取 Isaac Gym Preview 4。2026-10-27 官方归档页仍提供 Preview 4，要求阅读并接受许可；由使用者从 [NVIDIA 官方下载页](https://developer.nvidia.com/isaac-gym/download) 获取 Linux 安装包，需要时登录 NVIDIA 账号。安装包放到 `/home/bot/Project/wtw_go2/downloads/`，暂时保留原始压缩包，后续核对包内容和 SHA256 后再安装。该目录已被 Git 忽略，目前为空；若安装包已有其他保存路径，可直接使用其完整路径。接下来验证 Isaac Gym 导入、gymtorch 编译、GPU PhysX 和 GPU pipeline 连续步进。
+### 安装并验证 Isaac Gym Preview 4
+
+2026-10-27 使用者已从 [NVIDIA 官方下载页](https://developer.nvidia.com/isaac-gym/download) 获取并解压安装包，位置为 `downloads/IsaacGym_Preview_4_Package/isaacgym/`。本地 `setup.py` 和发布记录标识为 `1.0.preview4`，含 Python 3.8 绑定、PhysX GPU 动态库、gymtorch 源码及官方文档。`downloads/` 已被 Git 忽略；包文件不提交到仓库。
+
+本次本地关键文件 SHA256（用于识别使用的文件，并非 NVIDIA 公布的校验值）：
+
+- `gym_38.so`：`447166f3a11439b39c71284f9ba6c3a40e34e29a9f556f549469a439ff2717a5`。
+- `libPhysXGpu_64.so`：`2a475f5710f2ace40ab0f2342c363415ad94726418af7412186d8b7f161c1dce`。
+
+在宿主机项目目录执行：
+
+```bash
+sudo bash docker/build_isaacgym.sh
+```
+
+脚本使用独立的 `docker/Dockerfile.isaacgym`，从本机已验证的 `wtw-go2:torch231-cu128-py38` 继承，构建 `wtw-go2:isaacgym-p4-cu128-py38`，不重新编译 PyTorch。本地包通过 BuildKit 命名上下文复制进镜像。安装使用 `--no-deps --no-build-isolation` 保留现有 torch，另外固定 SciPy、Pillow、imageio 和 Ninja；当前无图像功能的验证不安装 Isaac Gym 元数据中声明的 torchvision，因此完整 `pip check` 仍会报告该依赖缺失。图像相关扩展示例需后续单独补齐兼容依赖。容器内的 `libtinfo.so.6` 链接到系统版本，以处理上一阶段的 Bash 警告。关键包文件的哈希保存在镜像 `/opt/wtw/isaacgym-source.json`。
+
+随后在一个临时容器中，依次用独立 Python 进程检查 1、16、128 个环境。`docker/check_isaacgym.py` 先加载 Isaac Gym，再加载 torch，触发真实 gymtorch 扩展编译。测试使用无窗口的程序生成方块，图形设备设为 `-1`；明确启用 GPU PhysX 和 GPU pipeline，要求状态及接触张量位于 CUDA，检查 360 步下落、地面碰撞、稳定支撑，再用 CUDA 张量重置并继续 30 步。每组输出状态范围、计时及如下标记：
+
+```text
+PASS: Isaac Gym GPU PhysX + GPU pipeline, 1 envs, 390 steps, contacts and reset
+PASS: Isaac Gym GPU PhysX + GPU pipeline, 16 envs, 390 steps, contacts and reset
+PASS: Isaac Gym GPU PhysX + GPU pipeline, 128 envs, 390 steps, contacts and reset
+```
+
+任一组失败即停止，不自动切换 CPU；仿真日志另存至脚本打印的 `/tmp/wtw-isaacgym.*.log`，便于检查原生库错误。计时包含状态刷新及验证开销，仅为本次基础测试的观测值，不能作为 Go2 训练吞吐。安装包位于其他目录时可使用 `sudo env WTW_ISAACGYM_DIR=/完整路径/isaacgym bash docker/build_isaacgym.sh`。
+
+脚本依据本地官方安装文档、Tensor API 文档和示例编写，尚待宿主机实际构建和 GPU 仿真验证。PyTorch 检查通过不代表旧 PhysX 在 5070 Ti 上已经兼容；以上检查通过后，再导入 Go2 模型并验证关节控制。
 
 1. 检查宿主机 GPU、驱动、Docker 与 NVIDIA Container Toolkit，记录结果。
 2. 参考本地教程，验证 CUDA 12.8 容器、Python 3.8 和源码编译 PyTorch 的组合；补丁、版本和编译命令写进构建文件，版本以实际构建结果为准。
