@@ -78,9 +78,22 @@ COPY --from=pytorch-build /opt/wtw/pytorch-source.json /opt/wtw/pytorch-source.j
 RUN python -m pip install --no-deps /opt/wheels/torch-*.whl \
     && python -m pip check \
     && python -m pip freeze > /opt/wtw/python-packages.txt
+# PyTorch was linked against the system compiler's C++ runtime. The archived
+# Miniconda contains an older libstdc++ which shadows it at runtime.
+# Fix only the runtime stage, preserving the expensive source-build cache.
+RUN wtw_cxx_library="$(readlink -f "$(g++ -print-file-name=libstdc++.so.6)")" \
+    && wtw_gcc_library="$(readlink -f "$(gcc -print-file-name=libgcc_s.so.1)")" \
+    && test -f "${wtw_cxx_library}" \
+    && test -f "${wtw_gcc_library}" \
+    && grep -aFq 'GLIBCXX_3.4.30' "${wtw_cxx_library}" \
+    && ln -sfn "${wtw_cxx_library}" /opt/conda/lib/libstdc++.so.6 \
+    && ln -sfn "${wtw_gcc_library}" /opt/conda/lib/libgcc_s.so.1 \
+    && echo "C++ runtime: ${wtw_cxx_library}" \
+    && echo "GCC runtime: ${wtw_gcc_library}"
 ENV TORCH_CUDA_ARCH_LIST=12.0
 ENV MAX_JOBS=2
 ENV LD_LIBRARY_PATH=/opt/conda/lib:${LD_LIBRARY_PATH}
+RUN python -c 'import torch; assert torch.__version__ == "2.3.1+cu128sm120"; print("PASS: PyTorch import and C++ runtime linkage", torch.__version__)'
 COPY check_pytorch.py /opt/wtw/check_pytorch.py
 WORKDIR /workspace
 CMD ["/bin/bash"]

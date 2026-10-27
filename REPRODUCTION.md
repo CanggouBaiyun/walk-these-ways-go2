@@ -160,7 +160,9 @@ PASS: PyTorch CUDA ops, matrix multiplication, autograd and Adam
 PASS: SM120 CUDA extension compiled and ran
 ```
 
-当前尚未在 GPU 容器中执行完整 PyTorch 编译与上述检查，因此本阶段未勾选通过。扩展测试用于验证后续 gymtorch 所需的编译能力，Isaac Gym 自身仍需单独安装和测试。
+使用者已完成源码编译并进入 GPU 检查，但 `import torch` 报错：Miniconda 的 `/opt/conda/lib/libstdc++.so.6` 缺少 `GLIBCXX_3.4.30`，与编译时的系统 C++ 运行库不匹配。最终运行阶段现将 Conda 中的 `libstdc++.so.6` 和 `libgcc_s.so.1` 链接到容器内系统编译器配套库，先检查所需符号，再在镜像构建中执行 `import torch`。修改只位于最终运行阶段，保持工具链和源码编译阶段不变；保留 BuildKit 缓存并使用相同编译参数重跑上述命令，源码编译步骤应显示 `CACHED`。这项修复只修改容器，不修改宿主机 Conda；`GLIBCXX` 符号版本与 `_GLIBCXX_USE_CXX11_ABI=0` 是不同的兼容性要求。
+
+运行库修复尚待容器重建验证，PyTorch CUDA 运算和扩展编译尚未通过，因此本阶段未勾选通过。扩展测试用于验证后续 gymtorch 所需的编译能力，Isaac Gym 自身仍需单独安装和测试。
 
 Isaac Gym Preview 4 需由使用者从 [NVIDIA 官方下载页](https://developer.nvidia.com/isaac-gym/download) 登录并接受许可后下载，安装包放到本地 `downloads/`。该目录已被 Git 忽略。容器 GPU 透传通过后，再进入 Python 3.8 / PyTorch 源码编译与 Isaac Gym 安装。
 
