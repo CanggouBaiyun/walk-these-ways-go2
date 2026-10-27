@@ -13,6 +13,7 @@
 - [x] 下载并核对两份 RTX 50 系 Isaac Gym 教程 PDF，原文保留在本地 `references/`。
 - [x] 初始化本地 Git，默认分支为 `main`；已通过 SSH 绑定远程仓库，首次提交已推送至 `origin/main`。
 - [x] M0：本地 Git、GitHub 空仓库、首次提交和推送。
+- [x] M2 前半段：5070 Ti 容器内的原生 CUDA、PyTorch 运算和 SM120 CUDA 扩展检查。
 - [ ] M1：PPO / RSL-RL 基础与复现规格。
 - [ ] M2：5070 Ti 上的训练环境通过实际仿真验证。
 - [ ] M3：单机器人仿真与 PD 动作接口。
@@ -107,7 +108,7 @@ git push -u origin main
 - [x] Docker CE / NVIDIA Container Toolkit 安装及 runtime 配置。
 - [x] CUDA 基础容器中执行 GPU 查询。
 - [x] Python 3.8 / CUDA 12.8 开发镜像构建与原生 SM120 CUDA 运算。
-- [ ] Python 3.8 / PyTorch CUDA 张量运算。
+- [x] Python 3.8 / PyTorch CUDA 张量运算、反向传播、Adam 和 SM120 CUDA 扩展编译运行。
 - [ ] Isaac Gym GPU PhysX 与 GPU pipeline 连续步进。
 
 按 [Docker 官方 Ubuntu 安装说明](https://docs.docker.com/engine/install/ubuntu/) 和 [NVIDIA Container Toolkit 安装说明](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) 准备了两个脚本。在宿主机终端、项目根目录执行：
@@ -160,11 +161,13 @@ PASS: PyTorch CUDA ops, matrix multiplication, autograd and Adam
 PASS: SM120 CUDA extension compiled and ran
 ```
 
-使用者已完成源码编译并进入 GPU 检查，但 `import torch` 报错：Miniconda 的 `/opt/conda/lib/libstdc++.so.6` 缺少 `GLIBCXX_3.4.30`，与编译时的系统 C++ 运行库不匹配。最终运行阶段现将 Conda 中的 `libstdc++.so.6` 和 `libgcc_s.so.1` 链接到容器内系统编译器配套库，先检查所需符号，再在镜像构建中执行 `import torch`。修改只位于最终运行阶段，保持工具链和源码编译阶段不变；保留 BuildKit 缓存并使用相同编译参数重跑上述命令，源码编译步骤应显示 `CACHED`。这项修复只修改容器，不修改宿主机 Conda；`GLIBCXX` 符号版本与 `_GLIBCXX_USE_CXX11_ABI=0` 是不同的兼容性要求。
+首次完成源码编译后，`import torch` 报错：Miniconda 的 `/opt/conda/lib/libstdc++.so.6` 缺少 `GLIBCXX_3.4.30`，与编译时的系统 C++ 运行库不匹配。最终运行阶段现将 Conda 中的 `libstdc++.so.6` 和 `libgcc_s.so.1` 链接到容器内系统编译器配套库，先检查所需符号，再在镜像构建中执行 `import torch`。修改只位于最终运行阶段，保持工具链和源码编译阶段不变。这项修复只修改容器，不修改宿主机 Conda；`GLIBCXX` 符号版本与 `_GLIBCXX_USE_CXX11_ABI=0` 是不同的兼容性要求。
 
-运行库修复尚待容器重建验证，PyTorch CUDA 运算和扩展编译尚未通过，因此本阶段未勾选通过。扩展测试用于验证后续 gymtorch 所需的编译能力，Isaac Gym 自身仍需单独安装和测试。
+2026-10-27 使用者重跑日志确认：耗时的源码编译步骤为 `CACHED`，系统运行库为 `/usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.30`，`import torch` 检查通过。容器内 Python `3.8.18`、PyTorch `2.3.1+cu128sm120`、CUDA `12.8`，设备为 RTX 5070 Ti；上述两行 GPU 检查均出现 `PASS`。扩展编译命令包含 `-gencode=arch=compute_120,code=sm_120` 和 `_GLIBCXX_USE_CXX11_ABI=0`，编译后已实际执行内核。已验证镜像 `wtw-go2:torch231-cu128-py38` 的 manifest list digest 为 `sha256:53f41b84f7666b7ef36f0885956adece2435d5112ab13218c0dda6744aff76dd`。
 
-Isaac Gym Preview 4 需由使用者从 [NVIDIA 官方下载页](https://developer.nvidia.com/isaac-gym/download) 登录并接受许可后下载，安装包放到本地 `downloads/`。该目录已被 Git 忽略。容器 GPU 透传通过后，再进入 Python 3.8 / PyTorch 源码编译与 Isaac Gym 安装。
+启动时另有 Bash 加载 Conda `libtinfo.so.6` 的版本信息警告，未阻止这次运行或两项 GPU 测试。当前 PyTorch 阶段通过；扩展测试验证了后续 gymtorch 所需的基础编译能力，Isaac Gym 自身仍需单独安装并测试 GPU PhysX，M2 尚未全部完成。
+
+下一步获取 Isaac Gym Preview 4。2026-10-27 官方归档页仍提供 Preview 4，要求阅读并接受许可；由使用者从 [NVIDIA 官方下载页](https://developer.nvidia.com/isaac-gym/download) 获取 Linux 安装包，需要时登录 NVIDIA 账号。安装包放到 `/home/bot/Project/wtw_go2/downloads/`，暂时保留原始压缩包，后续核对包内容和 SHA256 后再安装。该目录已被 Git 忽略，目前为空；若安装包已有其他保存路径，可直接使用其完整路径。接下来验证 Isaac Gym 导入、gymtorch 编译、GPU PhysX 和 GPU pipeline 连续步进。
 
 1. 检查宿主机 GPU、驱动、Docker 与 NVIDIA Container Toolkit，记录结果。
 2. 参考本地教程，验证 CUDA 12.8 容器、Python 3.8 和源码编译 PyTorch 的组合；补丁、版本和编译命令写进构建文件，版本以实际构建结果为准。
