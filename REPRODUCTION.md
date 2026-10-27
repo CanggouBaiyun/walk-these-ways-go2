@@ -1,0 +1,256 @@
+# Walk These Ways on Go2：复现计划与工作记录
+
+使用 RTX 5070 Ti 和已开放低层控制的 Go2 Air，逐步实现 Walk These Ways（WTW）的训练、评估与部署。自己实现机器人环境、观测与动作接口、奖励、行为条件、策略扩展和 SDK2 部署；PPO 初期采用固定版本的 RSL-RL，原仓库用于核对方法与接口。
+
+本文件集中维护详细计划、进度、学习安排、本地环境记录和参考资料；根目录 `README.md` 保留简洁的项目介绍和文档入口。项目自身维护这两份 Markdown。目录职责沿用 Go2 参考项目，训练配置放在对应的 Python 配置模块，实验配置快照写 YAML，结果写 CSV/JSON，构建方法写 Dockerfile 和脚本。
+
+## 当前进度
+
+- [x] 建立独立项目目录 `/home/bot/Project/wtw_go2`。
+- [x] 模型检查脚本确认 12 个 SDK2 关节与 12 个 MuJoCo 执行器一一对应。
+- [x] 建立 `go2_gym`、`go2_gym_learn`、`go2_gym_deploy` 包入口及 `scripts/test.py`，与 Go2 参考仓库的模块职责对齐。
+- [x] 将 Go2 MJCF 和所需网格放入 `resources/robots/go2/`，保留来源版本、校验值与许可证；模型检查不再依赖其他项目的绝对路径。
+- [x] 下载并核对两份 RTX 50 系 Isaac Gym 教程 PDF，原文保留在本地 `references/`。
+- [x] 初始化本地 Git，默认分支为 `main`；已绑定远程仓库并验证 SSH 访问。
+- [ ] M0：本地 Git、GitHub 空仓库、首次提交和推送。
+- [ ] M1：PPO / RSL-RL 基础与复现规格。
+- [ ] M2：5070 Ti 上的训练环境通过实际仿真验证。
+- [ ] M3：单机器人仿真与 PD 动作接口。
+- [ ] M4：并行环境、重置与观测接口。
+- [ ] M5：单一小跑 PPO 基线。
+- [ ] M6：WTW 多步态条件与行为调节。
+- [ ] M7：历史输入、估计分支、课程学习与域随机化。
+- [ ] M8：定量评估与第二仿真器验证。
+- [ ] M9：Go2 SDK2 接入与分级实机验证。
+
+2026-10-27：`python -m scripts.test` 通过；3 项回归检查覆盖原模型映射、打乱执行器顺序和重复绑定关节。当前尚未实现 PD 站立、训练或实机控制。当前会话没有 Docker 命令，也未暴露 `/dev/nvidia*`，不能据此判断宿主机驱动是否正常；M2 必须在能访问显卡的执行环境中验收。
+
+## M0：先建立自己的 GitHub 仓库
+
+远程仓库为 [CanggouBaiyun/walk-these-ways-go2](https://github.com/CanggouBaiyun/walk-these-ways-go2)，本地目录为 `/home/bot/Project/wtw_go2`，分支为 `main`。已通过 SSH 确认远程初始为空，并将 `origin` 绑定到 `git@github.com:CanggouBaiyun/walk-these-ways-go2.git`。首次提交和推送完成后勾选 M0。
+
+建议开发初期保持私有，在基础训练可复现、安装说明和模型来源整理清楚，并确定项目许可证后，再由仓库所有者决定公开时间。可见性设置由所有者在 GitHub 管理，本次配置不修改仓库可见性。
+
+下面保留首次建仓与接入步骤，供在其他电脑重现操作时参考：
+
+1. 本地使用 `main` 分支。若尚未初始化，在项目目录运行 `git init -b main`。
+2. 本项目远程仓库已创建。首次新建空仓库时不要勾选自动创建 README、`.gitignore` 或 LICENSE，以便直接推送本地文件。
+3. 检查提交者身份与待提交文件，完成首次提交。下面命令在项目目录执行；身份已有配置时无需重复设置。
+
+```bash
+cd /home/bot/Project/wtw_go2
+git config --get user.name
+git config --get user.email
+```
+
+如果为空，填写自己的身份；邮箱也可使用 GitHub 的 noreply 邮箱：
+
+```bash
+git config user.name '你的名字'
+git config user.email '你的GitHub邮箱或noreply邮箱'
+git status --short
+git add README.md REPRODUCTION.md .gitignore .gitattributes setup.py go2_gym go2_gym_learn go2_gym_deploy scripts resources tests
+git diff --cached --stat
+git commit -m "chore: initialize independent WTW Go2 reproduction"
+```
+
+4. 本机使用已验证的 SSH 身份认证推送；只有尚未绑定远程仓库时才执行 `remote add`。
+
+```bash
+git remote add origin git@github.com:CanggouBaiyun/walk-these-ways-go2.git
+git remote -v
+git push -u origin main
+```
+
+以上命令只用于首次接入；已经存在 `origin` 时先核对地址。**验收：GitHub 上能看到 README、复现记录、包目录、资源和模型检查入口，分支为 `main`。** 顺序参考 [GitHub 官方说明](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github)。
+
+后续每完成一个能运行的小步骤就提交一次，例如 `feat: add Go2 PD action interface`。`main` 保持可运行，较大的实验可用独立分支；阶段验收通过后可打 `m05-trot-baseline` 一类标签。GitHub Issues 可按 M1–M9 建任务，进度仍以本页勾选项为入口。
+
+`.gitignore` 排除训练权重、日志、视频、虚拟环境、安装包和本地 PDF。源码、配置和构建脚本入库；当前已包含 Go2 MJCF、16 个网格和 Unitree BSD 许可证，文件来源与哈希记录在 `resources/robots/go2/SOURCE.json`。这些资源只用于初期 MuJoCo 模型检查，Isaac Gym 所需的模型导入将在 M2–M3 核对。
+
+## M1：学到能排查训练，并整理复现规格
+
+安排三个学习单元，可与 M2 的环境搭建交替进行；已经掌握的单元可跳过。
+
+| 单元 | 具体内容 | 学习完成的标志 |
+| --- | --- | --- |
+| PPO 数据流 | 状态、观测、动作、奖励、回合；Actor/Critic；高斯策略；采样与确定性推理；on-policy 采样 | 能说清机器人一次动作如何进入一批训练数据 |
+| PPO 更新 | 回报、优势、GAE、旧/新策略概率比、clip、价值损失、熵；真实终止与时间截断的 bootstrap | 能解释优势正负的作用，以及为什么不能把所有 `done` 都当作失败 |
+| RSL-RL 阅读 | 沿 Runner → ActorCritic → 环境 step → RolloutStorage → PPO update 跟一次调用；查看批次形状与日志 | 能定位观测维度、策略网络、采样长度、学习率和 checkpoint 配置 |
+
+可用简单控制任务练习调用已有 PPO，确认会记录曲线、加载策略和解释数据流。手写 PPO 是后续可选练习，不作为 Go2 复现的前置门槛。
+
+把论文与参考代码核对成以下规格，等实现时逐项填实；初期简化要标明，最终再对齐论文方法。
+
+| 项目 | 需要确定的内容 | 最终保存位置 |
+| --- | --- | --- |
+| 机器人 | 关节/足端名称、SDK2 顺序、关节范围、质量惯量、站姿、电机限幅 | `go2_gym/envs/go2/go2_config.py` |
+| 观测 | 每项来源、维度、坐标系、归一化、噪声；历史长度及重置 | `go2_gym/envs/base/legged_robot_config.py`，Go2 配置覆盖 |
+| 动作 | 12 关节位置偏置、缩放、限幅、PD；物理步长与策略执行间隔 | `go2_gym/envs/go2/go2_config.py` |
+| 命令 | 三维速度指令；8 维行为指令；范围、重采样周期 | `go2_gym/envs/go2/go2_config.py` |
+| 奖励 | 公式、符号、单位、权重、时间步缩放、总奖励组合方式 | `go2_gym/envs/` 的奖励实现及对应配置 |
+| 学习 | 网络、历史与估计分支、PPO 超参数、种子、训练/评估边界 | `go2_gym_learn/` 与 `scripts/train.py` |
+
+**验收：能解释完整训练循环；上述配置不存在含义不明的维度和索引。** 文件按实际实现逐个创建，不先堆空配置。
+
+## M2：验证 5070 Ti 上的仿真训练环境
+
+先尝试与原项目相近的 **Isaac Gym Preview 4 + Docker**。NVIDIA 已停止支持 Isaac Gym；50 系 G1 教程提供了值得验证的路径，不能代替本机验收。
+
+1. 检查宿主机 GPU、驱动、Docker 与 NVIDIA Container Toolkit，记录结果。
+2. 参考本地教程，验证 CUDA 12.8 容器、Python 3.8 和源码编译 PyTorch 的组合；补丁、版本和编译命令写进构建文件，版本以实际构建结果为准。
+3. 固定能配合该 Python/PyTorch 组合工作的 RSL-RL 版本，不直接安装最新版。WTW 自身包含训练扩展，后面还需实现历史与估计分支。
+4. 验证真实 CUDA 张量运算，再验证 GPU PhysX、GPU pipeline 和连续多环境步进；保留启动日志和吞吐数据。
+5. 从 1、16、128 个环境逐级检查，再按显存与运行结果增加数量。能打开窗口或 `torch.cuda.is_available()` 为真不算完成。
+
+产物：`docker/Dockerfile`、实际需要的补丁、固定依赖清单、最小仿真检查脚本。Isaac Gym 安装包留在本地，按 NVIDIA 许可获取。
+
+**验收：在 5070 Ti 上确认 GPU 物理仿真和张量管线持续运行。** 若日志证实旧 PhysX 不兼容，先定位具体库与错误，再改用 Isaac Lab，并在本页记录迁移差异。M1 和模型检查可继续推进，不必等待大型编译结束。
+
+## M3：建立单机器人模型与控制接口
+
+1. 固定 Go2 模型来源与版本，核对 URDF/MJCF 的质量惯量、碰撞体、关节限位和足端名称。
+2. 统一顺序为 SDK2 的 FR、FL、RR、RL，每条腿 hip、thigh、calf；通过名称映射仿真器内部索引。
+3. 实现 `q_des = q_nominal + action_scale * action` 与 PD 力矩，按 Go2 的限制处理目标与力矩。
+4. 核对重力、IMU/基座坐标系、足端接触、站姿和控制周期；用零动作和小幅动作观察响应。
+
+产物：机器人配置、统一索引与动作变换、单机器人仿真脚本。
+
+**验收：模型加载与站立检查通过，每个关节动作方向正确，无 NaN、异常穿透或无故出现的大力矩。** Go1 的 PD 增益与动作缩放只作参考，Go2 参数单独核对。
+
+现有模型检查入口：
+
+```bash
+cd /home/bot/Project/wtw_go2
+/home/bot/miniconda3/envs/MJX/bin/python -m scripts.test
+```
+
+默认模型位于项目内 `resources/robots/go2/mjcf/scene.xml`；其他环境使用安装了 MuJoCo 的 Python，也可传入 `--model /path/to/scene.xml`。平地场景由本项目编写，机器人 XML 与网格来自未修改的 Unitree 模型。当前 MJCF 关节顺序为 FL、FR、RL、RR，执行器顺序为 FR、FL、RR、RL，不能靠数组位置猜映射。
+
+关节映射回归检查：
+
+```bash
+/home/bot/miniconda3/envs/MJX/bin/python -m unittest discover -s tests -v
+```
+
+## M4：实现可接入 PPO 的并行环境
+
+1. 定义 `step/reset`、观测、奖励、真实终止、时间截断及日志接口，匹配选定版本的 RSL-RL。
+2. 实现每个环境独立的命令、计时器、动作历史和重置；重置后不能混入上一回合的历史数据。
+3. 校验观测缩放、动作分布、随机种子、分项奖励及设备位置；先用零动作和随机动作步进。
+4. 扩展到小批量，核对环境之间没有状态串扰，时间截断用于正确的价值 bootstrap。
+
+产物：`go2_gym/envs/`、观测/控制配置、环境检查入口。
+
+**验收：无策略也能稳定采样与重置，形状、终止条件和索引检查通过。** 必要测试针对这些接口与状态边界。
+
+## M5：先训练单一小跑基线
+
+1. 保持平地、小范围速度指令和固定小跑条件，接入 PPO；奖励包含速度跟踪与必要的姿态、动作平滑、关节/力矩约束。
+2. 保存配置、种子、代码提交号、checkpoint 和指标；观察分项奖励，避免只看总 reward。
+3. 实现独立评估入口，加载 checkpoint 后用固定指令测试前进、侧移和转向。
+4. 在长训练前把测试命令、回合长度、速度误差与跌倒率判据写进评估配置。
+
+产物：`scripts/train.py`、`scripts/play.py`、`go2_gym_learn/` 中的训练实现和第一份可重复加载的策略。
+
+**验收：策略能完成设定的低速平地测试；重启、加载和评估正常，误差与跌倒率达到事先确定的标准。** 不收敛时依次检查模型/PD、观测/重置、奖励与采样数据，再分析 PPO 更新。
+
+## M6：加入 WTW 的行为条件
+
+1. 加入 8 维行为参数：三项相位偏移、步频、机身高度、俯仰、站距和抬脚高度。
+2. 实现相位时钟、期望接触时序、支撑/摆动奖励、姿态与足端轨迹奖励；核对总奖励组合。
+3. 逐项扩大行为空间，训练同一策略响应 trot、pronk、pace、bound，并在回合内切换命令。
+4. 绘制目标/实际足端接触、步频和姿态响应，检查行为条件有没有被策略忽略。
+
+产物：`go2_gym/envs/` 中的步态、奖励和行为命令实现，以及对应回放程序。
+
+**验收：同一个 checkpoint 表现出不同接触模式，改变频率、高度等指令能得到对应响应，切换过程可观察和量化。**
+
+## M7：完成历史、估计、课程与随机化
+
+1. 对齐论文的 30 步历史及网络结构，加入从可观测历史估计速度/摩擦的分支，训练时使用仿真真值监督。
+2. 核对哪些量仅用于训练和 Critic，哪些进入部署 Actor；推理输入必须能由传感器、命令或历史得到。
+3. 实现命令课程，逐步扩大速度和行为范围；加入质量、电机强度、关节偏置、摩擦/恢复系数及重力等随机化。
+4. 每次改变一类设置，比较前后性能；完整配置固定后再运行多个随机种子。
+
+产物：`go2_gym_learn/` 中的策略/估计网络，以及 `go2_gym/` 中的历史封装、课程和随机化配置。
+
+**验收：完整策略能训练和部署式推理，历史重置正确，估计误差与各类命令表现有记录。** 原论文在平地训练，台阶等先留给泛化评估；训练地形变化属于后续扩展，需要单独标明。
+
+## M8：定量评估和第二仿真器验证
+
+1. 固定测试集，覆盖速度、步态切换、姿态调整、未用于训练的摩擦、台阶与推扰。
+2. 比较固定步态与可调行为策略，再做历史/估计模块对照；训练预算允许时关键对比使用 3 个随机种子，报告差异。
+3. 报告速度误差、成功率、跌倒率、接触一致性、动作/力矩和控制延迟；机械功率明确计算方式，不当作电池功耗或电机发热。
+4. 在 MuJoCo 中复用同一观测、归一化、关节顺序、历史初始化与策略频率，核对导出策略的输出。
+
+产物：评估配置、CSV/JSON 指标、图和视频；必要结论更新本页。
+
+**验收：能用数据说明行为调节的作用；第二仿真器上控制接口一致，关键差异已定位。**
+
+## M9：SDK2 与实机分级验证
+
+1. 先读取 IMU、关节位置/速度与状态，核对符号、单位、顺序、时间戳和接收频率。
+2. 确认这台 Go2 的低层控制模式、控制权与退出方式；实现限幅、命令超时回退和急停处理。
+3. 悬空检查关节方向和小幅目标跟踪，再进行站立与低速单一小跑，逐步尝试行为调节。
+4. 保存状态、动作、延迟和终止原因，用日志比较仿真/实机差异。
+
+产物：`go2_gym_deploy/`、SDK2 配置、推理入口和实机日志。
+
+**验收：从只读到动作测试逐级通过，实机输入与仿真定义一致，通信中断能触发预定回退。**
+
+## 目录和文档约定
+
+目录职责与 Go2 参考仓库对应。当前已建立下面的主要包和模型检查入口，训练、回放与部署实现会随阶段加入：
+
+```text
+wtw_go2/
+├── README.md                 # 项目介绍和文档入口
+├── REPRODUCTION.md           # 详细计划、学习安排、进度和资料
+├── .gitignore
+├── setup.py                  # 可编辑安装入口，MuJoCo 为模型检查的可选依赖
+├── go2_gym/                  # 环境、机器人配置、奖励和工具
+├── go2_gym_learn/            # PPO、策略网络与训练扩展，目前为包入口
+├── go2_gym_deploy/           # 推理与 SDK2 部署，目前为包入口
+├── scripts/                 # 当前提供 test.py；训练和回放入口后续加入
+├── resources/               # Go2 MJCF、网格、来源校验和许可证
+├── tests/                    # 索引、历史、重置、相位等必要测试
+└── references/               # 下载的本地原文 PDF，不推送
+```
+
+M2 再加入 `docker/` 下的构建文件；训练时生成的 `outputs/` 保存日志、权重、图和视频，不推送。`go2_gym_learn` 与 `go2_gym_deploy` 目前只是命名空间，导入它们不会启动训练或连接机器人。
+
+```text
+参考仓库模块         本项目对应模块
+go2_gym              go2_gym
+go2_gym_learn        go2_gym_learn
+go2_gym_deploy       go2_gym_deploy
+scripts             scripts
+resources           resources
+```
+
+每次推进一个可验收的小步骤：读必要原理 → 写代码 → 检查结果 → 提交代码 → 更新本页进度。环境安装、模型检查可以交替推进；进入训练前必须先完成对应验收。
+
+每个实验的 `outputs/<run>/` 保存 `config.yaml`、`metadata.json`（代码提交号、种子、依赖和设备信息）、`metrics.csv` 及权重。完整 checkpoint 和视频后续按需放 GitHub Releases 或独立存储。计划与工作记录继续更新本文件，不另外建立 `PLAN.md`、`PROGRESS.md`、学习日报或每阶段 README。
+
+## 参考资料与 50 系教程记录
+
+- [论文：Walk These Ways](https://proceedings.mlr.press/v205/margolis23a/margolis23a.pdf)：方法与实验的主要依据，Go2 的机器人参数与论文 Go1 参数分别核对。
+- [原始 WTW 仓库](https://github.com/Improbable-AI/walk-these-ways)：核对训练结构、相位、奖励与课程；基于 Isaac Gym、legged_gym 和 RSL-RL。
+- [Teddy-Liao Go2 版本](https://github.com/Teddy-Liao/walk-these-ways-go2)：核对模型和 SDK2 接入差异。
+- [RSL-RL](https://github.com/leggedrobotics/rsl_rl)：主线与历史版本的 Python/API 要求不同，依赖版本由 M2 验证后固定。
+- [NVIDIA Isaac Gym 状态说明](https://developer.nvidia.com/isaac-gym/download)：Preview 4 已停止官方支持。
+- [Qonsunday G1 教程](https://github.com/Qonsunday/g1_RL_tutorial)：用于 50 系环境参考，以下两份原文保留在本地。
+
+| 原文 | 本地文件 | Git blob SHA-1 |
+| --- | --- | --- |
+| 训练流程，16 页 | [宇树g1强化学习教程（一）训练流程.pdf](references/g1_RL_tutorial/宇树g1强化学习教程（一）训练流程.pdf) | `b10bb81a15ee1390882fb9806374aeb088886492` |
+| Docker 搭建，11 页 | [宇树G1强化学习教程（二）docker搭建.pdf](references/g1_RL_tutorial/宇树G1强化学习教程（二）docker搭建.pdf) | `46f849f6554922ca822491a9d4b77303499506f7` |
+
+下载固定在上游提交 `95837ab9ecb77a703b861e9739d74b02e6d2833d`，两份 Git blob 哈希已核对。PDF 被 `.gitignore` 排除，换电脑可从上游该提交获取。
+
+作者自述使用 RTX 5060 Ti、Ubuntu 22.04；第 7、9 页截图展示约 13.6 万 steps/s、40,000 次迭代、约 39 亿步和 7 小时 42 分钟的 G1 训练记录。这是作者环境的训练证据，PDF 未同时展示 GPU PhysX/pipeline 启动日志，本项目仍需 M2 验收。
+
+教程路线为 CUDA 12.8、Python 3.8、修改并编译 PyTorch 2.3.1、Isaac Gym Preview 4、RSL-RL v1.0.2 与 Unitree G1 环境。原文没有可直接构建的 Dockerfile；部分正文写 CUDA 12.2，而拉取命令使用 12.8，搭建时以核对后的实际版本为准。
+
+原文修改 `pytorch/Dockerfile` 的架构变量，对其实际执行的 `python setup.py bdist_wheel` 路径不直接生效；构建时导出的变量和 `select_compute_arch.cmake` 补丁才需要验证。将所有未知架构映射到 12.0 的补丁要限于本次显卡与源码版本。真实 CUDA 运算、GPU PhysX 连续步进与训练采样分别验证并记录。

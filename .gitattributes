@@ -1,0 +1,5 @@
+# Preserve upstream model bytes; SOURCE.json records their checksums.
+resources/robots/go2/mjcf/go2.xml -whitespace
+
+# Meshes are source assets, but large textual diffs are not useful for review.
+resources/robots/go2/mjcf/assets/*.obj -diff

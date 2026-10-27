@@ -1,0 +1,52 @@
+# Python and local environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# Local credentials and machine-specific settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.idea/
+.vscode/
+.DS_Store
+*~
+
+# Build products and downloaded installation packages
+/build/
+/dist/
+/downloads/
+*.whl
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+
+# Isaac Gym installation is obtained locally under NVIDIA's license
+/third_party/isaacgym/
+/third_party/IsaacGym_Preview_4_Package/
+
+# Local reference documents; provenance stays in REPRODUCTION.md
+/references/**/*.pdf
+
+# Experiment artifacts and exported policies
+/outputs/
+/runs/
+/logs/
+/checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.mp4
+*.avi
+events.out.tfevents.*
