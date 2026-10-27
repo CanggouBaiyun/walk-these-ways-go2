@@ -105,7 +105,8 @@ git push -u origin main
 
 - [x] 宿主机 GPU 和驱动可用。
 - [x] Docker CE / NVIDIA Container Toolkit 安装及 runtime 配置。
-- [ ] CUDA 基础容器中执行 GPU 查询。
+- [x] CUDA 基础容器中执行 GPU 查询。
+- [ ] Python 3.8 / CUDA 12.8 开发镜像构建与原生 SM120 CUDA 运算。
 - [ ] Python 3.8 / PyTorch CUDA 张量运算。
 - [ ] Isaac Gym GPU PhysX 与 GPU pipeline 连续步进。
 
@@ -118,7 +119,21 @@ sudo bash docker/check_gpu.sh
 
 第一个脚本配置官方 apt 源，安装 Docker CE 和 NVIDIA Container Toolkit，并配置 GPU runtime；检测到已有冲突包时会停止，不自动卸载容器服务。第二个脚本用 CUDA 12.8 基础镜像执行 `nvidia-smi`，只验证容器 GPU 透传，不能据此认定 PyTorch 和 GPU PhysX 已通过。
 
-两个脚本已通过 Bash 语法检查。最初的自动安装尝试因宿主机 `sudo` 需要密码而停止，随后由使用者在本机终端完成安装。当前代理执行容器检查仍需要本地 sudo 认证，使用者下一步运行 `sudo bash docker/check_gpu.sh`；安装日志开头的 GPU 查询来自宿主机，尚不能替代容器内的 GPU 透传结果。
+两个脚本已通过 Bash 语法检查。最初的自动安装尝试因宿主机 `sudo` 需要密码而停止，随后由使用者在本机终端完成安装与容器检查。`nvidia/cuda:12.8.0-base-ubuntu22.04` 容器内已输出 `NVIDIA GeForce RTX 5070 Ti, 580.178.04, 16303 MiB`，GPU 透传通过。使用者日志中的镜像 digest 为 `sha256:12242992c121f6cab0ca11bccbaaf757db893b3065d7db74b933e59f321b2cf4`。
+
+### 构建 Python 3.8 / CUDA 开发镜像
+
+下一步在宿主机项目目录执行：
+
+```bash
+sudo bash docker/build_toolchain.sh
+```
+
+脚本使用 `docker/Dockerfile`，基于 `nvidia/cuda:12.8.0-devel-ubuntu22.04` 构建 `wtw-go2:toolchain-cu128-py38`。`devel` 镜像提供 `nvcc`，上一项透传测试使用的 `base` 镜像不作为编译环境。固定版本的 Miniconda 安装器直接提供 Python 3.8，其版本和 SHA256 来自 [官方归档索引](https://repo.anaconda.com/miniconda/)，构建时校验；Python 构建依赖保存在 `docker/requirements-toolchain.txt`。
+
+镜像构建后，脚本会启动临时 GPU 容器，验证 Python 版本，并用 `nvcc -arch=sm_120` 编译、运行 `docker/cuda_smoke.cu`。验收输出应包含 `Python: 3.8...`、GPU compute capability `12.0` 和 `PASS: native CUDA kernel returned 42`。当前文件已准备，构建与 CUDA 运算尚待执行；这一阶段未安装 PyTorch 或 Isaac Gym。
+
+核对 PyTorch 2.3.1 源码时还发现两处后续需要处理的架构解析：CMake 的 `select_compute_arch.cmake` 数字表达式只接受一位主版本号；`torch/utils/cpp_extension.py` 的架构白名单也不含 `12.0`。后者影响 Isaac Gym 的扩展编译，不能只改教程中的 CMake 后便假定所有检查均通过。实际补丁和 PyTorch 编译放到本开发镜像通过后进行。
 
 Isaac Gym Preview 4 需由使用者从 [NVIDIA 官方下载页](https://developer.nvidia.com/isaac-gym/download) 登录并接受许可后下载，安装包放到本地 `downloads/`。该目录已被 Git 忽略。容器 GPU 透传通过后，再进入 Python 3.8 / PyTorch 源码编译与 Isaac Gym 安装。
 
