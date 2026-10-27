@@ -11,8 +11,8 @@
 - [x] 建立 `go2_gym`、`go2_gym_learn`、`go2_gym_deploy` 包入口及 `scripts/test.py`，与 Go2 参考仓库的模块职责对齐。
 - [x] 将 Go2 MJCF 和所需网格放入 `resources/robots/go2/`，保留来源版本、校验值与许可证；模型检查不再依赖其他项目的绝对路径。
 - [x] 下载并核对两份 RTX 50 系 Isaac Gym 教程 PDF，原文保留在本地 `references/`。
-- [x] 初始化本地 Git，默认分支为 `main`；已绑定远程仓库并验证 SSH 访问。
-- [ ] M0：本地 Git、GitHub 空仓库、首次提交和推送。
+- [x] 初始化本地 Git，默认分支为 `main`；已通过 SSH 绑定远程仓库，首次提交已推送至 `origin/main`。
+- [x] M0：本地 Git、GitHub 空仓库、首次提交和推送。
 - [ ] M1：PPO / RSL-RL 基础与复现规格。
 - [ ] M2：5070 Ti 上的训练环境通过实际仿真验证。
 - [ ] M3：单机器人仿真与 PD 动作接口。
@@ -27,9 +27,9 @@
 
 ## M0：先建立自己的 GitHub 仓库
 
-远程仓库为 [CanggouBaiyun/walk-these-ways-go2](https://github.com/CanggouBaiyun/walk-these-ways-go2)，本地目录为 `/home/bot/Project/wtw_go2`，分支为 `main`。已通过 SSH 确认远程初始为空，并将 `origin` 绑定到 `git@github.com:CanggouBaiyun/walk-these-ways-go2.git`。首次提交和推送完成后勾选 M0。
+远程仓库为 [CanggouBaiyun/walk-these-ways-go2](https://github.com/CanggouBaiyun/walk-these-ways-go2)，本地目录为 `/home/bot/Project/wtw_go2`，分支为 `main`。已将 `origin` 绑定到 `git@github.com:CanggouBaiyun/walk-these-ways-go2.git`；2026-10-27 完成首次提交 `438a1ec` 和推送，`main` 已跟踪 `origin/main`。
 
-建议开发初期保持私有，在基础训练可复现、安装说明和模型来源整理清楚，并确定项目许可证后，再由仓库所有者决定公开时间。可见性设置由所有者在 GitHub 管理，本次配置不修改仓库可见性。
+建议开发初期保持私有，在基础训练可复现、安装说明和模型来源整理清楚，并确定项目许可证后，再由仓库所有者决定公开时间。可见性设置由所有者在 GitHub 管理，本次配置不修改仓库可见性；后续操作参考 [GitHub 可见性说明](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)。
 
 下面保留首次建仓与接入步骤，供在其他电脑重现操作时参考：
 
