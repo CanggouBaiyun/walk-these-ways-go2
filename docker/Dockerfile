@@ -32,3 +32,55 @@ COPY cuda_smoke.cu /opt/wtw/cuda_smoke.cu
 COPY check_toolchain_env.sh /opt/wtw/check_toolchain_env.sh
 WORKDIR /workspace
 CMD ["/bin/bash"]
+
+FROM toolchain AS pytorch-build
+ARG PYTORCH_COMMIT=63d5e9221bedd1546b7d364b5ce4171547db12a9
+COPY requirements-pytorch.txt /tmp/requirements-pytorch.txt
+RUN python -m pip install --no-cache-dir -r /tmp/requirements-pytorch.txt
+RUN git init /opt/pytorch \
+    && git -C /opt/pytorch remote add origin https://github.com/pytorch/pytorch.git \
+    && git -C /opt/pytorch fetch --depth 1 origin "${PYTORCH_COMMIT}" \
+    && git -C /opt/pytorch checkout --detach FETCH_HEAD \
+    && test "$(git -C /opt/pytorch rev-parse HEAD)" = "${PYTORCH_COMMIT}" \
+    && git -C /opt/pytorch submodule update --init --recursive --depth 1 --jobs 4
+COPY pytorch-sm120.patch check_pytorch_arch.py /opt/wtw/
+RUN git -C /opt/pytorch apply --check /opt/wtw/pytorch-sm120.patch \
+    && git -C /opt/pytorch apply /opt/wtw/pytorch-sm120.patch \
+    && python /opt/wtw/check_pytorch_arch.py /opt/pytorch
+
+ARG WTW_MAX_JOBS=4
+ENV MAX_JOBS=${WTW_MAX_JOBS}
+ENV CMAKE_BUILD_PARALLEL_LEVEL=${WTW_MAX_JOBS}
+ENV CMAKE_BUILD_TYPE=Release
+ENV TORCH_CUDA_ARCH_LIST=12.0
+ENV USE_CUDA=1
+ENV USE_CUDNN=0
+ENV USE_CUSPARSELT=0
+ENV USE_DISTRIBUTED=0
+ENV USE_KINETO=0
+ENV BUILD_TEST=0
+ENV _GLIBCXX_USE_CXX11_ABI=0
+ENV PYTORCH_BUILD_VERSION=2.3.1+cu128sm120
+ENV PYTORCH_BUILD_NUMBER=1
+WORKDIR /opt/pytorch
+# Keep partial native build outputs across retries; force CMake to refresh its
+# configuration so changed environment flags are not silently ignored.
+RUN --mount=type=cache,id=wtw-torch231-${PYTORCH_COMMIT}-cu128-sm120,target=/opt/pytorch/build,sharing=locked \
+    python setup.py bdist_wheel --cmake --dist-dir=/opt/wheels
+RUN python -c 'import hashlib, json, pathlib, subprocess; p=pathlib.Path("/opt/wtw/pytorch-sm120.patch"); print(json.dumps({"repository":"https://github.com/pytorch/pytorch", "commit":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(), "patch_sha256":hashlib.sha256(p.read_bytes()).hexdigest(), "version":"2.3.1+cu128sm120", "architecture":"sm_120", "cxx11_abi":False}, indent=2))' \
+    > /opt/wtw/pytorch-source.json
+
+FROM toolchain AS pytorch
+COPY requirements-pytorch.txt /tmp/requirements-pytorch.txt
+RUN python -m pip install --no-cache-dir -r /tmp/requirements-pytorch.txt
+COPY --from=pytorch-build /opt/wheels /opt/wheels
+COPY --from=pytorch-build /opt/wtw/pytorch-source.json /opt/wtw/pytorch-source.json
+RUN python -m pip install --no-deps /opt/wheels/torch-*.whl \
+    && python -m pip check \
+    && python -m pip freeze > /opt/wtw/python-packages.txt
+ENV TORCH_CUDA_ARCH_LIST=12.0
+ENV MAX_JOBS=2
+ENV LD_LIBRARY_PATH=/opt/conda/lib:${LD_LIBRARY_PATH}
+COPY check_pytorch.py /opt/wtw/check_pytorch.py
+WORKDIR /workspace
+CMD ["/bin/bash"]

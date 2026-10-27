@@ -3,3 +3,7 @@
 !requirements-toolchain.txt
 !cuda_smoke.cu
 !check_toolchain_env.sh
+!requirements-pytorch.txt
+!pytorch-sm120.patch
+!check_pytorch_arch.py
+!check_pytorch.py

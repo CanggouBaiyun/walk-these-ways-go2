@@ -106,7 +106,7 @@ git push -u origin main
 - [x] 宿主机 GPU 和驱动可用。
 - [x] Docker CE / NVIDIA Container Toolkit 安装及 runtime 配置。
 - [x] CUDA 基础容器中执行 GPU 查询。
-- [ ] Python 3.8 / CUDA 12.8 开发镜像构建与原生 SM120 CUDA 运算。
+- [x] Python 3.8 / CUDA 12.8 开发镜像构建与原生 SM120 CUDA 运算。
 - [ ] Python 3.8 / PyTorch CUDA 张量运算。
 - [ ] Isaac Gym GPU PhysX 与 GPU pipeline 连续步进。
 
@@ -131,9 +131,36 @@ sudo bash docker/build_toolchain.sh
 
 脚本使用 `docker/Dockerfile`，基于 `nvidia/cuda:12.8.0-devel-ubuntu22.04` 构建 `wtw-go2:toolchain-cu128-py38`。`devel` 镜像提供 `nvcc`，上一项透传测试使用的 `base` 镜像不作为编译环境。固定版本的 Miniconda 安装器直接提供 Python 3.8，其版本和 SHA256 来自 [官方归档索引](https://repo.anaconda.com/miniconda/)，构建时校验；Python 构建依赖保存在 `docker/requirements-toolchain.txt`。
 
-镜像构建后，脚本会启动临时 GPU 容器，验证 Python 版本，并用 `nvcc -arch=sm_120` 编译、运行 `docker/cuda_smoke.cu`。验收输出应包含 `Python: 3.8...`、GPU compute capability `12.0` 和 `PASS: native CUDA kernel returned 42`。当前文件已准备，构建与 CUDA 运算尚待执行；这一阶段未安装 PyTorch 或 Isaac Gym。
+镜像构建后，脚本会启动临时 GPU 容器，验证 Python 版本，并用 `nvcc -arch=sm_120` 编译、运行 `docker/cuda_smoke.cu`。使用者的运行输出已确认：Python `3.8.18`、NumPy `1.23.5`、nvcc `12.8.61`、GPU compute capability `12.0`，并出现 `PASS: native CUDA kernel returned 42`。开发镜像和原生 CUDA 测试通过；这一阶段未安装 PyTorch 或 Isaac Gym。
 
-核对 PyTorch 2.3.1 源码时还发现两处后续需要处理的架构解析：CMake 的 `select_compute_arch.cmake` 数字表达式只接受一位主版本号；`torch/utils/cpp_extension.py` 的架构白名单也不含 `12.0`。后者影响 Isaac Gym 的扩展编译，不能只改教程中的 CMake 后便假定所有检查均通过。实际补丁和 PyTorch 编译放到本开发镜像通过后进行。
+### 编译并验证 PyTorch 2.3.1
+
+源码固定为官方 `v2.3.1` 标签对应提交 `63d5e9221bedd1546b7d364b5ce4171547db12a9`，构建后的版本标识为 `2.3.1+cu128sm120`。在宿主机项目目录运行：
+
+```bash
+sudo bash docker/build_pytorch.sh
+```
+
+脚本构建 `wtw-go2:torch231-cu128-py38`，下载固定源码与递归子模块，应用 `docker/pytorch-sm120.patch` 后生成 wheel，再执行 GPU 检查。默认使用 4 个编译任务，源码编译可能耗时数小时；需要降低内存占用时可运行 `sudo env WTW_MAX_JOBS=2 bash docker/build_pytorch.sh`。BuildKit 缓存保留本机中间编译产物，便于失败后重试；成功的 wheel 保存在镜像 `/opt/wheels/`。
+
+补丁按实际官方源码处理三处问题：
+
+1. CMake 的 `select_compute_arch.cmake` 数字表达式允许两位主版本号。
+2. `torch/utils/cpp_extension.py` 架构白名单加入 `12.0`。
+3. 扩展编译参数转换正确生成 `compute_120` / `sm_120`；旧代码按固定字符位置处理 `12.0` 会生成错误参数。
+
+补丁已经对固定提交的源码进行应用检查，且通过实际 CMake 函数和 Python 扩展架构函数检查：SM120 与 PTX 参数正确，8.6/9.0a 的转换仍正常，未知扩展架构仍被拒绝。检查不导入 PyTorch，可在长时间编译前发现补丁错误。源码参考：[CMake 架构解析](https://github.com/pytorch/pytorch/blob/v2.3.1/cmake/Modules_CUDA_fix/upstream/FindCUDA/select_compute_arch.cmake)、[CUDA 扩展编译](https://github.com/pytorch/pytorch/blob/v2.3.1/torch/utils/cpp_extension.py)。
+
+此 wheel 面向单卡 SM120，使用旧 C++ ABI，构建时关闭 cuDNN、分布式、cuSPARSELt 和 Kineto；目标是先验证本项目 MLP/PPO 所需的 CUDA 功能。原生构建使用系统 CUDA，wheel 安装使用 `--no-deps`，构建与运行依赖单独固定在 `docker/requirements-pytorch.txt`，不从 PyPI 安装另一个 torch。源码提交、补丁哈希和 Python 依赖快照保存在镜像 `/opt/wtw/`。
+
+构建后的检查包括元素运算、矩阵乘法、反向传播、Adam 更新，以及现场编译并执行 CUDA 扩展；预期最后出现：
+
+```text
+PASS: PyTorch CUDA ops, matrix multiplication, autograd and Adam
+PASS: SM120 CUDA extension compiled and ran
+```
+
+当前尚未在 GPU 容器中执行完整 PyTorch 编译与上述检查，因此本阶段未勾选通过。扩展测试用于验证后续 gymtorch 所需的编译能力，Isaac Gym 自身仍需单独安装和测试。
 
 Isaac Gym Preview 4 需由使用者从 [NVIDIA 官方下载页](https://developer.nvidia.com/isaac-gym/download) 登录并接受许可后下载，安装包放到本地 `downloads/`。该目录已被 Git 忽略。容器 GPU 透传通过后，再进入 Python 3.8 / PyTorch 源码编译与 Isaac Gym 安装。
 

@@ -1,0 +1,33 @@
+diff --git a/cmake/Modules_CUDA_fix/upstream/FindCUDA/select_compute_arch.cmake b/cmake/Modules_CUDA_fix/upstream/FindCUDA/select_compute_arch.cmake
+--- a/cmake/Modules_CUDA_fix/upstream/FindCUDA/select_compute_arch.cmake
++++ b/cmake/Modules_CUDA_fix/upstream/FindCUDA/select_compute_arch.cmake
+@@ -186,7 +186,7 @@
+       set(add_ptx TRUE)
+       set(arch_name ${CMAKE_MATCH_1})
+     endif()
+-    if(arch_name MATCHES "^([0-9]\\.[0-9](\\([0-9]\\.[0-9]\\))?)$")
++    if(arch_name MATCHES "^([0-9]+\\.[0-9](\\([0-9]+\\.[0-9]\\))?)$")
+       set(arch_bin ${CMAKE_MATCH_1})
+       set(arch_ptx ${arch_bin})
+     else()
+diff --git a/torch/utils/cpp_extension.py b/torch/utils/cpp_extension.py
+--- a/torch/utils/cpp_extension.py
++++ b/torch/utils/cpp_extension.py
+@@ -1953,7 +1953,7 @@
+     ])
+ 
+     supported_arches = ['3.5', '3.7', '5.0', '5.2', '5.3', '6.0', '6.1', '6.2',
+-                        '7.0', '7.2', '7.5', '8.0', '8.6', '8.7', '8.9', '9.0', '9.0a']
++                        '7.0', '7.2', '7.5', '8.0', '8.6', '8.7', '8.9', '9.0', '9.0a', '12.0']
+     valid_arch_strings = supported_arches + [s + "+PTX" for s in supported_arches]
+ 
+     # The default is sm_30 for CUDA 9.x and 10.x
+@@ -1999,7 +1999,7 @@
+         if arch not in valid_arch_strings:
+             raise ValueError(f"Unknown CUDA arch ({arch}) or GPU not supported")
+         else:
+-            num = arch[0] + arch[2:].split("+")[0]
++            num = arch.split("+")[0].replace(".", "")
+             flags.append(f'-gencode=arch=compute_{num},code=sm_{num}')
+             if arch.endswith('+PTX'):
+                 flags.append(f'-gencode=arch=compute_{num},code=compute_{num}')
