@@ -24,6 +24,8 @@
 - [ ] M8：定量评估与第二仿真器验证。
 - [ ] M9：Go2 SDK2 接入与分级实机验证。
 
+当前工作切回 M1。M2 已验收，但 M1 的 PPO / RSL-RL 源码学习尚未完成；M3 关节检查脚本虽已准备，暂缓执行，待完成 M1 的基础阅读后继续。后续每项学习是否完成，以使用者能解释对应的数据流和张量含义为准。
+
 2026-10-27：`python -m scripts.test` 通过；3 项回归检查覆盖原模型映射、打乱执行器顺序和重复绑定关节。当前尚未实现 PD 站立、训练或实机控制。隔离执行环境没有暴露 GPU 设备；已在宿主机通过 `nvidia-smi` 确认 5070 Ti 和驱动正常，M2 的 GPU 检查应在宿主机执行。
 
 投入时间按每天 7–8 小时、每周 7 天安排，基础复现以 4 周为推进目标、预留至 6 周；完整对照实验和复杂动作按 2–3 个月准备。第 1 周先验证 Docker/GPU/Isaac Gym 环境，同时完成 PPO/RSL-RL 基础和单机器人接口。
@@ -72,6 +74,14 @@ git push -u origin main
 `.gitignore` 排除训练权重、日志、视频、虚拟环境、安装包和本地 PDF。源码、配置和构建脚本入库；当前已包含 Go2 MJCF、16 个网格和 Unitree BSD 许可证，文件来源与哈希记录在 `resources/robots/go2/SOURCE.json`。这些资源只用于初期 MuJoCo 模型检查，Isaac Gym 所需的模型导入将在 M2–M3 核对。
 
 ## M1：学到能排查训练，并整理复现规格
+
+2026-10-27：使用者指出尚未进行 RSL-RL 阅读，因此先完成本节，再推进 M3。阅读版本固定为官方 `v1.0.2`（作为初期 PPO 学习和接入基线，尚未安装或训练验收），先依次阅读：
+
+1. [`OnPolicyRunner.learn`](https://github.com/leggedrobotics/rsl_rl/blob/v1.0.2/rsl_rl/runners/on_policy_runner.py)：识别采样循环和参数更新的边界，区分 step、rollout、iteration、episode。
+2. [`ActorCritic`](https://github.com/leggedrobotics/rsl_rl/blob/v1.0.2/rsl_rl/modules/actor_critic.py)：观测、Actor/Critic 输出、高斯分布、采样与确定性推理。
+3. [`RolloutStorage`](https://github.com/leggedrobotics/rsl_rl/blob/v1.0.2/rsl_rl/storage/rollout_storage.py)：时间和并行环境两个维度，以及每个张量在更新中的用途。
+4. [`PPO.compute_returns` / `PPO.update`](https://github.com/leggedrobotics/rsl_rl/blob/v1.0.2/rsl_rl/algorithms/ppo.py)：从 GAE、概率比和 clip 对应到损失、梯度和优化器。
+5. 在明确的最小环境上观察一个采样与更新周期，再整理 Go2 的环境接口规格。各项尚未标记学习完成。
 
 安排三个学习单元，可与 M2 的环境搭建交替进行；已经掌握的单元可跳过。
 
