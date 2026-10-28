@@ -1,0 +1,30 @@
+{
+  "reviewed_on": "2026-10-28",
+  "purpose": "Pinned references for the reproduction specification; reference source is not copied into the implementation.",
+  "paper": "https://proceedings.mlr.press/v205/margolis23a.html",
+  "repositories": [
+    {
+      "repository": "https://github.com/Improbable-AI/walk-these-ways",
+      "revision": "0e7236bdc81ce855cbe3d70345a7899452bdeb1c",
+      "reviewed_paths": [
+        "scripts/train.py",
+        "go1_gym/envs/go1/go1_config.py",
+        "go1_gym/envs/base/legged_robot.py",
+        "go1_gym/envs/base/legged_robot_config.py",
+        "go1_gym/envs/rewards/corl_rewards.py",
+        "go1_gym/envs/wrappers/history_wrapper.py",
+        "go1_gym_learn/ppo_cse/__init__.py",
+        "go1_gym_learn/ppo_cse/actor_critic.py",
+        "go1_gym_learn/ppo_cse/ppo.py"
+      ]
+    },
+    {
+      "repository": "https://github.com/Teddy-Liao/walk-these-ways-go2",
+      "revision": "d00320778c61567379b4a304047955c0c0dcae43",
+      "reviewed_paths": [
+        "scripts/train.py",
+        "go2_gym/envs/go2/go2_config.py"
+      ]
+    }
+  ]
+}
