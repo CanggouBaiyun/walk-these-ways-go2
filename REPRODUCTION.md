@@ -75,13 +75,58 @@ git push -u origin main
 
 ## M1：学到能排查训练，并整理复现规格
 
-2026-10-27：使用者指出尚未进行 RSL-RL 阅读，因此先完成本节，再推进 M3。阅读版本固定为官方 `v1.0.2`（作为初期 PPO 学习和接入基线，尚未安装或训练验收），先依次阅读：
+2026-10-27：使用者指出尚未进行 RSL-RL 阅读，因此先完成本节，再推进 M3。阅读版本固定为官方 `v1.0.2`（作为初期 PPO 学习和接入基线，Go2 训练接入尚未验收），依次阅读：
 
 1. [`OnPolicyRunner.learn`](https://github.com/leggedrobotics/rsl_rl/blob/v1.0.2/rsl_rl/runners/on_policy_runner.py)：识别采样循环和参数更新的边界，区分 step、rollout、iteration、episode。
 2. [`ActorCritic`](https://github.com/leggedrobotics/rsl_rl/blob/v1.0.2/rsl_rl/modules/actor_critic.py)：观测、Actor/Critic 输出、高斯分布、采样与确定性推理。
 3. [`RolloutStorage`](https://github.com/leggedrobotics/rsl_rl/blob/v1.0.2/rsl_rl/storage/rollout_storage.py)：时间和并行环境两个维度，以及每个张量在更新中的用途。
 4. [`PPO.compute_returns` / `PPO.update`](https://github.com/leggedrobotics/rsl_rl/blob/v1.0.2/rsl_rl/algorithms/ppo.py)：从 GAE、概率比和 clip 对应到损失、梯度和优化器。
-5. 在明确的最小环境上观察一个采样与更新周期，再整理 Go2 的环境接口规格。各项尚未标记学习完成。
+5. 在明确的最小环境上观察一个采样与更新周期，再整理 Go2 的环境接口规格。
+
+当前学习记录：
+
+- [x] 对照官方源码讲解采样循环、Actor/Critic、高斯动作、联合对数密度、Storage 维度、GAE、优势标准化、Actor/Critic clip、熵正则及终止/截断边界。
+- [x] 准备最小 PPO 调用练习，并在本机 CPU 上验证两轮采样和更新。
+- [ ] 使用者在目标容器运行练习，结合输出定位源码中的数据流。
+- [ ] 完成下表所列的 Go2 复现规格，M1 整体仍未完成。
+
+### M1 最小运行练习
+
+2026-10-28 已把官方 `v1.0.2` 源码下载至本地 `references/rsl_rl/`，固定提交为 `2ad79cf0caa85b91721abfe358105f869a784121`。源码缓存整体被 Git 忽略，保留库本身的许可证；本项目仅提交 `references/rsl_rl_source.json` 记录来源与文件 SHA256。现在可在本机编辑器直接打开：
+
+- `references/rsl_rl/rsl_rl/runners/on_policy_runner.py`
+- `references/rsl_rl/rsl_rl/modules/actor_critic.py`
+- `references/rsl_rl/rsl_rl/storage/rollout_storage.py`
+- `references/rsl_rl/rsl_rl/algorithms/ppo.py`
+
+在其他机器重现源码缓存时，运行以下命令；已有该目录时直接核对版本，不重复克隆：
+
+```bash
+git clone --depth 1 --branch v1.0.2 https://github.com/leggedrobotics/rsl_rl.git references/rsl_rl
+git -C references/rsl_rl rev-parse HEAD
+```
+
+练习入口为 `scripts/study_ppo.py`，直接导入固定源码中的 `ActorCritic` 和 `PPO`，不向宿主机安装库。练习将 `OnPolicyRunner.learn()` 的核心 API 调用顺序展开，便于在采样、回报计算和更新之间打印数据；当前不调用完整 Runner 的日志/存档逻辑。
+
+环境是脚本内的四个独立速度变量，每份观测为 `[当前速度, 目标速度]`，动作是一维加速度。速度按 `v_next = v + 0.05 * clip(action, -1, 1)` 更新，奖励为 `-(v_next - command)^2 - 0.01 * clipped_action^2`。它是持续任务，`dones` 全为 False；采满一批时使用末状态价值 bootstrap。这个练习用于观察真实 PPO 调用与参数更新；Go2 的关节控制仍属于 M3。
+
+初始配置：4 个环境、每个采样 8 步，共 32 条样本；2 个 mini-batch，每批 16 条，训练 2 个 epoch，每轮执行 4 次 Adam 更新。Actor 和 Critic 都使用两层 16 单元的隐藏层；动作初始标准差为 0.5，学习率 `1e-3`，gamma `0.99`、lambda `0.95`、clip `0.2`，价值损失权重 1、熵权重 0.01。
+
+在宿主机执行：
+
+```bash
+sudo bash docker/study_ppo.sh
+```
+
+脚本复用已验证的 `wtw-go2:isaacgym-p4-cu128-py38` 镜像，以只读方式挂载项目，用 GPU 执行一轮练习；无需重建镜像。输出包括逐步张量尺寸、第一步观测/动作/奖励、Storage 尺寸、旧价值与回报目标、原始和标准化优势、损失、实际 Adam 步数、Actor 权重变化量及更新后的动作标准差。日志保存在脚本打印的 `/tmp/wtw-m1-ppo.*.log`。也可通过 `sudo bash docker/study_ppo.sh --iterations 2` 观察第二轮的数据和更新。
+
+2026-10-28 已完成 Python 3.8 / Bash 语法检查，并在本机已有的 PyTorch `2.9.1+cu128` 环境中用 CPU 连续执行两轮。两轮均收集 32 条样本、执行 4 次 Adam 更新，Actor 首层权重变化范数约为 `0.011247` / `0.013609`，标准化优势均值约 0、标准差约 1，更新后 Storage 游标归零，最后出现：
+
+```text
+PASS: M1 PPO rollout, GAE and parameter update traced
+```
+
+以上是脚本的 CPU 预检查，目标 Python 3.8 / PyTorch 2.3.1 容器中的 GPU 执行仍待使用者运行。不同设备上的随机采样数值可能不同，初次验收看张量尺寸、实际更新次数、数值有限及参数确实改变。随后结合使用者日志继续源码对照和 Go2 接口规格整理。
 
 安排三个学习单元，可与 M2 的环境搭建交替进行；已经掌握的单元可跳过。
 

@@ -1,0 +1,23 @@
+{
+  "repository": "https://github.com/leggedrobotics/rsl_rl",
+  "tag": "v1.0.2",
+  "commit": "2ad79cf0caa85b91721abfe358105f869a784121",
+  "purpose": "Read-only source for the M1 guided PPO study; not installed into the host environment.",
+  "sha256": {
+    "rsl_rl/__init__.py": "5c70c5a865ae3a49f5201bfc873678548b69f3b0ddec4d00bcf8bf28bb24f33d",
+    "rsl_rl/algorithms/__init__.py": "b871388670b7f2f7c6b1cc68307df9c63edb91161db685037553039dca1f326a",
+    "rsl_rl/algorithms/ppo.py": "33d531858767e49bbffce8030ac2879a30a00a64caeef0f87502285fa15301cd",
+    "rsl_rl/env/__init__.py": "b4c617f8535f521496d62b4b057e6523a6d2f83520e3c0ce3a0c2ee0ef028b5c",
+    "rsl_rl/env/vec_env.py": "6e8f46bec6a4081f4248f010bf5641f71b51cdbaa0282bce76e6ef5580caace7",
+    "rsl_rl/modules/__init__.py": "eed84b0de75791dfb19dd154e375327c2c651b34489e172c2ce84418fe0d3f11",
+    "rsl_rl/modules/actor_critic.py": "7113dd5cfcc8a7220400b50e07a33fd7261cea31c781728156051ea36af0b991",
+    "rsl_rl/modules/actor_critic_recurrent.py": "db5eeb05c963e5ab61829b076a7360ce9441deb0441cca7e08d214623cadce3c",
+    "rsl_rl/runners/__init__.py": "283d123d97870a59e8084344e0de3946bfa1cfbee1dd298215c72926499882f8",
+    "rsl_rl/runners/on_policy_runner.py": "3a704d0cdf74c4637dc34e25660de122308a0443a0a91eff03b1bbcafe3fb8d7",
+    "rsl_rl/storage/__init__.py": "21de5f6f3fe07b2bd6b3b366e2394ff2196d01728c114ded3491e75d4f596724",
+    "rsl_rl/storage/rollout_storage.py": "0ad19bda4b39f06b869426a70462d438a46fdbffcf91d21a247eb203c049128e",
+    "rsl_rl/utils/__init__.py": "6a29eb8996bfc2a2d799282851f6d23fbe446a9e743ad1aeb8031026c101183c",
+    "rsl_rl/utils/utils.py": "c883c535b2a7eda3ffdc2200505a4ae36dc12cdcf9fc6d306eb2b30f64f202fc",
+    "LICENSE": "8b4a99b53e3eb96dafc69fe08b2c9b0242512fa9fa508e735217f1d06798d35f"
+  }
+}

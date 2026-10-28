@@ -37,6 +37,7 @@ venv/
 
 # Local reference documents; provenance stays in REPRODUCTION.md
 /references/**/*.pdf
+/references/rsl_rl/
 
 # Experiment artifacts and exported policies
 /outputs/
