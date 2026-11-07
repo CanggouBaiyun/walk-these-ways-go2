@@ -1,0 +1,6 @@
+"""Tensor bridge declarations; the real module remains in NVIDIA's package."""
+from typing import Any
+from torch import Tensor
+
+def wrap_tensor(gym_tensor: Any) -> Tensor: ...
+def unwrap_tensor(torch_tensor: Tensor) -> Any: ...

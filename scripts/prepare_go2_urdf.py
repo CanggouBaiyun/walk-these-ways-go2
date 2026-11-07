@@ -6,6 +6,13 @@ import xml.etree.ElementTree as ET
 from go2_gym import RESOURCES_DIR
 
 
+def _required(parent: ET.Element, path: str) -> ET.Element:
+    element = parent.find(path)
+    if element is None:
+        raise ValueError(f"Missing URDF element {path}: {parent.get('name')}")
+    return element
+
+
 def main() -> None:
     directory = RESOURCES_DIR / "robots/go2/urdf"
     source = directory / "go2_source.urdf"
@@ -21,22 +28,26 @@ def main() -> None:
         if (
             node.tag == "link" and node.get("name") in removed_links
         ) or (
-            node.tag == "joint" and node.find("child").get("link") in removed_links
+            node.tag == "joint" and _required(node, "child").get("link") in removed_links
         ):
             root.remove(node)
     for joint in root.findall("joint"):
         if joint.get("name", "").endswith("_calf_joint"):
-            joint.find("limit").set("effort", "35.55")
-            joint.find("limit").set("velocity", "20.07")
+            limit = _required(joint, "limit")
+            limit.set("effort", "35.55")
+            limit.set("velocity", "20.07")
     for link in root.findall("link"):
         if link.get("name", "").endswith("_thigh"):
-            link.find("collision/geometry/box").set("size", "0.11 0.0245 0.034")
+            _required(link, "collision/geometry/box").set("size", "0.11 0.0245 0.034")
     if root.findall(".//collision/geometry/mesh"):
         raise ValueError("Expected primitive collision shapes in the official URDF")
 
     visual_root = copy.deepcopy(root)
     for mesh in visual_root.findall(".//visual/geometry/mesh"):
-        mesh.set("filename", mesh.get("filename").replace(
+        filename = mesh.get("filename")
+        if filename is None:
+            raise ValueError("Visual mesh has no filename")
+        mesh.set("filename", filename.replace(
             "package://go2_description/dae/", "../dae/"
         ))
 

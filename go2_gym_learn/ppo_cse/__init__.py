@@ -111,7 +111,7 @@ class Runner:
                     actor_loss,
                     estimation_loss,
                     validation_loss,
-                ) = self.alg.update()
+                ) = self.alg.update_with_estimation()
                 self.iteration += 1
 
                 mean_reward = (

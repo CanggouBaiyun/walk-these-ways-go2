@@ -7,6 +7,7 @@
     "downloads/IsaacGym_Preview_4_Package/isaacgym/python",
     "/opt/isaacgym/python"
   ],
+  "stubPath": "typings",
   "pythonVersion": "3.8",
   "pythonPlatform": "Linux"
 }

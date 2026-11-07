@@ -54,7 +54,10 @@ def main() -> None:
         effort = np.zeros(12, dtype=np.float32)
         print("SDK  simulator  joint                  lower     upper    effort", flush=True)
         for sdk, (name, index) in enumerate(zip(SDK_JOINT_NAMES, sdk_to_sim)):
-            limit = joints[name].find("limit").attrib
+            limit_element = joints[name].find("limit")
+            if limit_element is None:
+                raise ValueError(f"Joint has no URDF limit: {name}")
+            limit = limit_element.attrib
             for key in ("lower", "upper", "effort"):
                 if not math.isclose(float(props[key][index]), float(limit[key]), abs_tol=1e-4):
                     raise ValueError(f"Imported {key} differs from URDF: {name}")

@@ -4,6 +4,7 @@ import json
 import math
 import sys
 from pathlib import Path
+from typing import Optional, Tuple
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "references" / "rsl_rl"))
@@ -23,6 +24,7 @@ from go2_gym.envs.wrappers.history_wrapper import HistoryWrapper
 from go2_gym_learn.env_adapter import RslRlEnv
 from go2_gym_learn.ppo_cse.actor_critic import ActorCriticCSE
 from go2_gym.utils.viewer_hud import ViewerHUD, replay_hud_rows
+from go2_gym.utils.gamepad import LinuxGamepad, GamepadDisconnected, resolve_yaw_axis
 
 GAMEPAD_GAITS = {"up": "trot", "right": "pace", "down": "bound", "left": "pronk"}
 
@@ -272,15 +274,19 @@ def main():
     behavior_options = []
     behavior_selection = 0
     gamepad_buttons = (args.gamepad_reset_button,)
-    gamepad_hud_buttons = None
+    gamepad_hud_buttons: Optional[dict] = None
     gamepad_frequency_bounds = None
+    multidirectional = trained_env.get("command_curriculum", False)
+    gamepad_axes: Tuple[int, ...] = ()
+    gamepad_yaw_axis = 0
+    gamepad_ranges = []
+    adjust_buttons = (args.gamepad_width_decrease_button, args.gamepad_width_increase_button)
+    frequency_buttons = (args.gamepad_frequency_decrease_button, args.gamepad_frequency_increase_button)
     if args.gamepad:
         try:
             behavior_options = _gamepad_behavior_options(trained_env)
         except ValueError as error:
             parser.error(str(error))
-        adjust_buttons = (args.gamepad_width_decrease_button, args.gamepad_width_increase_button)
-        frequency_buttons = (args.gamepad_frequency_decrease_button, args.gamepad_frequency_increase_button)
         gamepad_frequency_bounds = next(
             (option["bounds"] for option in behavior_options if option["key"] == "frequency"), None,
         )
@@ -323,7 +329,6 @@ def main():
     )
 
     if args.gamepad:
-        multidirectional = snapshot["environment"].get("command_curriculum", False)
         try:
             gamepad_ranges = _gamepad_command_ranges(
                 snapshot, args.gamepad_max_vx, args.gamepad_max_vy, args.gamepad_max_yaw_rate,
@@ -437,18 +442,18 @@ def main():
     env = None
     csv_file = None
     csv_writer = None
+    reward_names = ()
     gamepad = None
     hud = None
     try:
         if args.gamepad:
-            from go2_gym.utils.gamepad import LinuxGamepad, GamepadDisconnected, resolve_yaw_axis
-
             try:
                 if multidirectional:
                     if args.gamepad_yaw_axis is None:
                         args.gamepad_yaw_axis = resolve_yaw_axis(
                             args.gamepad_device, excluded=gamepad_axes,
                         )
+                    gamepad_yaw_axis = int(args.gamepad_yaw_axis)
                     gamepad_axes = (args.gamepad_axis, args.gamepad_vy_axis, args.gamepad_yaw_axis)
                 gamepad = LinuxGamepad(
                     args.gamepad_device,
@@ -482,6 +487,7 @@ def main():
                     flush=True,
                 )
             if behavior_options:
+                assert gamepad_hud_buttons is not None
                 print(
                     "Behavior controls: {}; {} decrease / {} increase | {} | reset preserves commands".format(
                         gamepad_hud_buttons["select"] + " select next" if len(behavior_options) > 1 else "one editable parameter",
@@ -643,7 +649,7 @@ def main():
                         if multidirectional:
                             values.extend((
                                 stick[args.gamepad_vy_axis] * (1.0 if args.gamepad_invert_vy_axis else -1.0),
-                                stick[args.gamepad_yaw_axis] * (1.0 if args.gamepad_invert_yaw_axis else -1.0),
+                                stick[gamepad_yaw_axis] * (1.0 if args.gamepad_invert_yaw_axis else -1.0),
                             ))
                         else:
                             values.extend((0.0, 0.0))

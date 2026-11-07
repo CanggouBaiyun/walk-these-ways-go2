@@ -3,29 +3,32 @@ from torch import nn
 from torch.nn import functional as F
 
 from rsl_rl.algorithms import PPO as RslPPO
+from .actor_critic import ActorCriticCSE
 
 class PPOCSE(RslPPO):
     def __init__(
         self,
-        actor_critic,
+        actor_critic: ActorCriticCSE,
         adaptation_module_learning_rate=1e-3,
         **ppo_kwargs,
     ):
         super().__init__(actor_critic, **ppo_kwargs)
+        self.cse_actor_critic = actor_critic
 
         self.adaptation_module_optimizer = torch.optim.Adam(
             actor_critic.parameters(),
             lr=adaptation_module_learning_rate,
         )
 
-    def act(self, obs_history, privileged_obs):
+    def act(self, obs, critic_obs):
+        obs_history, privileged_obs = obs, critic_obs
         # Actor 使用历史和自己估计的参数。
         self.transition.actions = (
             self.actor_critic.act(obs_history).detach()
         )
 
         # Critic 使用历史和仿真真实参数。
-        self.transition.values = self.actor_critic.evaluate(
+        self.transition.values = self.cse_actor_critic.evaluate(
             obs_history, privileged_obs
         ).detach()
 
@@ -41,16 +44,18 @@ class PPOCSE(RslPPO):
             self.actor_critic.action_std.detach()
         )
 
-         # 分别保存2100D历史和2D真实标签。
+        # 分别保存2100D历史和2D真实标签。
         self.transition.observations = obs_history
         self.transition.critic_observations = privileged_obs
 
         return self.transition.actions
 
     @torch.no_grad()
-    def compute_returns(self, obs_history, privileged_obs):
-        last_values = self.actor_critic.evaluate(
-            obs_history, privileged_obs
+    def compute_returns(self, last_critic_obs, privileged_obs=None):
+        if self.storage is None:
+            raise RuntimeError("Call init_storage before computing returns")
+        last_values = self.cse_actor_critic.evaluate(
+            last_critic_obs, privileged_obs
         )
         self.storage.compute_returns(
             last_values, self.gamma, self.lam
@@ -86,7 +91,7 @@ class PPOCSE(RslPPO):
             group["lr"] = self.learning_rate
 
     def _update_estimator(self, obs_history, privileged_obs):
-        prediction = self.actor_critic.estimate_privileged(
+        prediction = self.cse_actor_critic.estimate_privileged(
             obs_history
         )
 
@@ -115,6 +120,13 @@ class PPOCSE(RslPPO):
         return estimation_loss.item(), validation_loss.item()
 
     def update(self):
+        # 保持 RSL-RL 的两个 PPO 损失返回值；CSE Runner 另取估计损失。
+        value_loss, actor_loss, _, _ = self.update_with_estimation()
+        return value_loss, actor_loss
+
+    def update_with_estimation(self):
+        if self.storage is None:
+            raise RuntimeError("Call init_storage before updating PPO")
         loss_sums = [0.0, 0.0, 0.0, 0.0]
         num_updates = 0
 
@@ -143,7 +155,7 @@ class PPOCSE(RslPPO):
             log_prob = self.actor_critic.get_actions_log_prob(
                 actions
             )
-            values = self.actor_critic.evaluate(
+            values = self.cse_actor_critic.evaluate(
                 history, privileged
             )
             entropy = self.actor_critic.entropy.mean()
@@ -210,6 +222,9 @@ class PPOCSE(RslPPO):
 
         self.storage.clear()
 
-        return tuple(
-            total / num_updates for total in loss_sums
+        return (
+            loss_sums[0] / num_updates,
+            loss_sums[1] / num_updates,
+            loss_sums[2] / num_updates,
+            loss_sums[3] / num_updates,
         )

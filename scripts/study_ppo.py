@@ -94,6 +94,7 @@ def main() -> None:
     algorithm.init_storage(
         env.num_envs, steps, [env.num_obs], [env.num_privileged_obs], [env.num_actions],
     )
+    assert algorithm.storage is not None
     obs, _ = env.reset()
     actor_parameter = next(policy.actor.parameters())
     print(f"PyTorch={torch.__version__}, device={device}", flush=True)
@@ -112,6 +113,7 @@ def main() -> None:
         with torch.inference_mode():
             for step in range(steps):
                 actions = algorithm.act(obs, obs)
+                assert actions is not None
                 next_obs, _, rewards, dones, infos = env.step(actions)
                 algorithm.process_env_step(rewards, dones, infos)
                 print(f"step={step}: obs={tuple(obs.shape)}, actions={tuple(actions.shape)}, "

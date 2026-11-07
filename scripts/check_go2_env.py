@@ -14,6 +14,7 @@ def main():
         num_steps = round(22.0 / cfg.policy_dt)
         completed_episodes = 0
         reward_sum = torch.zeros((), device=env.device)
+        obs = env.get_observations()
         # 策略动作已采用模型顺序，用名称定位右前大腿。
         fr_thigh = env.dof_names.index("FR_thigh_joint")
         for step in range(num_steps):

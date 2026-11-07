@@ -49,16 +49,19 @@ class ActorCriticCSE(RslActorCritic):
         estimated = self.estimate_privileged(obs_history)
         return torch.cat((obs_history, estimated), dim=-1)
 
-    def update_distribution(self, obs_history):
-        actor_input = self._get_actor_input(obs_history)
+    def update_distribution(self, observations):
+        actor_input = self._get_actor_input(observations)
         super().update_distribution(actor_input)
 
-    def act_inference(self, obs_history):
-        actor_input = self._get_actor_input(obs_history)
+    def act_inference(self, observations):
+        actor_input = self._get_actor_input(observations)
         return super().act_inference(actor_input)
 
-    def evaluate(self, obs_history, privileged_obs, **kwargs):
-        critic_input = torch.cat(
-            (obs_history, privileged_obs), dim=-1
-        )
+    def evaluate(self, critic_observations, privileged_obs=None, **kwargs):
+        # 同时支持父类的已拼接输入，以及 CSE 的历史 + 特权观测。
+        critic_input = critic_observations
+        if privileged_obs is not None:
+            critic_input = torch.cat(
+                (critic_observations, privileged_obs), dim=-1
+            )
         return super().evaluate(critic_input, **kwargs)
