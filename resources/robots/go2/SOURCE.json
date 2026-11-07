@@ -116,11 +116,87 @@
     ],
     "generated": {
       "path": "urdf/go2_primitives.urdf",
-      "sha256": "f0ef2075388b105f26cf75249a6bb73dab99e5aaef74dd892f426e4d92065762",
+      "sha256": "a89164980193f906b1fc36a3816decc8a1c8b207f9ecd3656235f068405b89e4",
       "generator": "scripts/prepare_go2_urdf.py",
-      "changes": "Replace mesh visuals with copies of primitive collision geometry; retain all other XML elements."
+      "changes": "Match WTW-Go2 physical model: remove 12 fixed rotor links and the massless front_camera with their joints; thigh collision boxes 0.11 x 0.0245 x 0.034 m; calf limits 35.55 Nm / 20.07 rad/s; total mass 15.019 kg. Primitive collision geometry as visuals."
     },
-    "total_mass_kg": 16.087,
-    "note": "Official URDF revision differs from the MuJoCo model; do not assume identical inertias across the two sources."
+    "total_mass_kg": 15.019,
+    "note": "Official URDF revision differs from the MuJoCo model; do not assume identical inertias across the two sources.",
+    "visual_meshes": [
+      {
+        "path": "dae/base.dae",
+        "upstream_path": "robots/go2_description/dae/base.dae",
+        "sha256": "e52bebbb5c7ff1f6aedee620c9b5b349f6e965360ecc63a9bb743eeff2d0be64"
+      },
+      {
+        "path": "dae/calf.dae",
+        "upstream_path": "robots/go2_description/dae/calf.dae",
+        "sha256": "29872fa1a435b92bc2b395fdfa7f0aee26101db3c494681896bd4ef24ee7883c"
+      },
+      {
+        "path": "dae/calf_mirror.dae",
+        "upstream_path": "robots/go2_description/dae/calf_mirror.dae",
+        "sha256": "79c66be7ed06760bd5001c067a1fb0ac517f639d8b1a5f89be471903b3f359e1"
+      },
+      {
+        "path": "dae/foot.dae",
+        "upstream_path": "robots/go2_description/dae/foot.dae",
+        "sha256": "ffbd95fd641866ce9bd277aa249b92dafc9148d70131fa2c52709a35ce5b710b"
+      },
+      {
+        "path": "dae/hip.dae",
+        "upstream_path": "robots/go2_description/dae/hip.dae",
+        "sha256": "8735e10617afe252cef0844c1d139d15bc6d4c653660d742fea9fe05c2704d8f"
+      },
+      {
+        "path": "dae/thigh.dae",
+        "upstream_path": "robots/go2_description/dae/thigh.dae",
+        "sha256": "a622381ae308897ff143b8bbf02f075457c342b22984205040424a5a983246fa"
+      },
+      {
+        "path": "dae/thigh_mirror.dae",
+        "upstream_path": "robots/go2_description/dae/thigh_mirror.dae",
+        "sha256": "c7bae0b0565c2aa4b7cc15a538d795e9153e0f10c821cc18429e92693172bdc6"
+      }
+    ],
+    "visual_variant": {
+      "path": "urdf/go2_visual.urdf",
+      "changes": "Match WTW-Go2 physical model: remove 12 fixed rotor links and the massless front_camera with their joints; thigh collision boxes 0.11 x 0.0245 x 0.034 m; calf limits 35.55 Nm / 20.07 rad/s; total mass 15.019 kg. Official visual meshes resolved to local DAE files.",
+      "sha256": "e3ffccfd959957dba24fa3f6fe67da4eb5308b75868d364827a7b75f48a6897b",
+      "generator": "scripts/prepare_go2_urdf.py"
+    },
+    "joint_limit_override": {
+      "joints": [
+        "FR_calf_joint",
+        "FL_calf_joint",
+        "RR_calf_joint",
+        "RL_calf_joint"
+      ],
+      "effort_nm": 35.55,
+      "velocity_rad_s": 20.07,
+      "reference": "https://github.com/Teddy-Liao/walk-these-ways-go2/blob/d00320778c61567379b4a304047955c0c0dcae43/resources/robots/go2/urdf/go2.urdf",
+      "applies_to": [
+        "urdf/go2_visual.urdf",
+        "urdf/go2_primitives.urdf"
+      ],
+      "note": "Limits selected to match both reference Go2 URDFs; official go2_source.urdf remains unmodified."
+    },
+    "source_total_mass_kg": 16.087,
+    "model_alignment": {
+      "references": [
+        {
+          "repository": "https://github.com/Teddy-Liao/walk-these-ways-go2",
+          "revision": "d00320778c61567379b4a304047955c0c0dcae43",
+          "path": "resources/robots/go2/urdf/go2.urdf"
+        },
+        {
+          "repository": "https://github.com/ak1raljl/quadruped_trot",
+          "revision": "fc3d3851929acef56a021ddeb9baaf007387776a",
+          "path": "legged_gym/resources/robots/go2/urdf/go2.urdf"
+        }
+      ],
+      "self_collisions": true,
+      "note": "Physical links, inertials, collision geometry and joints match the reference URDFs. Official source retained unmodified; runtime variants generated locally."
+    }
   }
 }

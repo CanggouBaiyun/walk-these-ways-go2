@@ -107,18 +107,6 @@
     <axis xyz="1 0 0" />
     <limit lower="-1.0472" upper="1.0472" effort="23.7" velocity="30.1" />
   </joint>
-  <link name="FL_hip_rotor">
-    <inertial>
-      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
-      <mass value="0.089" />
-      <inertia ixx="0.000111842" ixy="0.0" ixz="0.0" iyy="0.000059647" iyz="0.0" izz="0.000059647" />
-    </inertial>
-  </link>
-  <joint name="FL_hip_rotor_joint" type="fixed">
-    <origin rpy="0 0 0" xyz="0.11215 0.04675 0" />
-    <parent link="base" />
-    <child link="FL_hip_rotor" />
-  </joint>
   <link name="FL_thigh">
     <inertial>
       <origin xyz="-0.00374 -0.0223 -0.0327" rpy="0 0 0" />
@@ -128,13 +116,13 @@
     <collision>
       <origin rpy="0 1.5707963267948966 0" xyz="0 0 -0.1065" />
       <geometry>
-        <box size="0.213 0.0245 0.034" />
+        <box size="0.11 0.0245 0.034" />
       </geometry>
     </collision>
     <visual>
       <origin rpy="0 1.5707963267948966 0" xyz="0 0 -0.1065" />
       <geometry>
-        <box size="0.213 0.0245 0.034" />
+        <box size="0.11 0.0245 0.034" />
       </geometry>
       <material name="primitive_gray">
         <color rgba="0.35 0.4 0.45 1" />
@@ -147,18 +135,6 @@
     <child link="FL_thigh" />
     <axis xyz="0 1 0" />
     <limit lower="-1.5708" upper="3.4907" effort="23.7" velocity="30.1" />
-  </joint>
-  <link name="FL_thigh_rotor">
-    <inertial>
-      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
-      <mass value="0.089" />
-      <inertia ixx="0.000059647" ixy="0.0" ixz="0.0" iyy="0.000111842" iyz="0.0" izz="0.000059647" />
-    </inertial>
-  </link>
-  <joint name="FL_thigh_rotor_joint" type="fixed">
-    <origin rpy="0 0 0" xyz="0 -0.00015 0" />
-    <parent link="FL_hip" />
-    <child link="FL_thigh_rotor" />
   </joint>
   <link name="FL_calf">
     <inertial>
@@ -187,7 +163,7 @@
     <parent link="FL_thigh" />
     <child link="FL_calf" />
     <axis xyz="0 1 0" />
-    <limit lower="-2.7227" upper="-0.83776" effort="45.43" velocity="15.70" />
+    <limit lower="-2.7227" upper="-0.83776" effort="35.55" velocity="20.07" />
   </joint>
   <link name="FL_calflower">
     <collision>
@@ -234,18 +210,6 @@
     <parent link="FL_calflower" />
     <child link="FL_calflower1" />
     <axis xyz="0 0 0" />
-  </joint>
-  <link name="FL_calf_rotor">
-    <inertial>
-      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
-      <mass value="0.089" />
-      <inertia ixx="0.000059647" ixy="0.0" ixz="0.0" iyy="0.000111842" iyz="0.0" izz="0.000059647" />
-    </inertial>
-  </link>
-  <joint name="FL_calf_rotor_joint" type="fixed">
-    <origin rpy="0 0 0" xyz="0 -0.03235 0" />
-    <parent link="FL_thigh" />
-    <child link="FL_calf_rotor" />
   </joint>
   <link name="FL_foot">
     <inertial>
@@ -304,18 +268,6 @@
     <axis xyz="1 0 0" />
     <limit lower="-1.0472" upper="1.0472" effort="23.7" velocity="30.1" />
   </joint>
-  <link name="FR_hip_rotor">
-    <inertial>
-      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
-      <mass value="0.089" />
-      <inertia ixx="0.000111842" ixy="0.0" ixz="0.0" iyy="0.000059647" iyz="0.0" izz="0.000059647" />
-    </inertial>
-  </link>
-  <joint name="FR_hip_rotor_joint" type="fixed">
-    <origin rpy="0 0 0" xyz="0.11215 -0.04675 0" />
-    <parent link="base" />
-    <child link="FR_hip_rotor" />
-  </joint>
   <link name="FR_thigh">
     <inertial>
       <origin xyz="-0.00374 0.0223 -0.0327" rpy="0 0 0" />
@@ -325,13 +277,13 @@
     <collision>
       <origin rpy="0 1.5707963267948966 0" xyz="0 0 -0.1065" />
       <geometry>
-        <box size="0.213 0.0245 0.034" />
+        <box size="0.11 0.0245 0.034" />
       </geometry>
     </collision>
     <visual>
       <origin rpy="0 1.5707963267948966 0" xyz="0 0 -0.1065" />
       <geometry>
-        <box size="0.213 0.0245 0.034" />
+        <box size="0.11 0.0245 0.034" />
       </geometry>
       <material name="primitive_gray">
         <color rgba="0.35 0.4 0.45 1" />
@@ -344,18 +296,6 @@
     <child link="FR_thigh" />
     <axis xyz="0 1 0" />
     <limit lower="-1.5708" upper="3.4907" effort="23.7" velocity="30.1" />
-  </joint>
-  <link name="FR_thigh_rotor">
-    <inertial>
-      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
-      <mass value="0.089" />
-      <inertia ixx="0.000059647" ixy="0.0" ixz="0.0" iyy="0.000111842" iyz="0.0" izz="0.000059647" />
-    </inertial>
-  </link>
-  <joint name="FR_thigh_rotor_joint" type="fixed">
-    <origin rpy="0 0 0" xyz="0 0.00015 0" />
-    <parent link="FR_hip" />
-    <child link="FR_thigh_rotor" />
   </joint>
   <link name="FR_calf">
     <inertial>
@@ -384,7 +324,7 @@
     <parent link="FR_thigh" />
     <child link="FR_calf" />
     <axis xyz="0 1 0" />
-    <limit lower="-2.7227" upper="-0.83776" effort="45.43" velocity="15.70" />
+    <limit lower="-2.7227" upper="-0.83776" effort="35.55" velocity="20.07" />
   </joint>
   <link name="FR_calflower">
     <collision>
@@ -431,18 +371,6 @@
     <parent link="FR_calflower" />
     <child link="FR_calflower1" />
     <axis xyz="0 0 0" />
-  </joint>
-  <link name="FR_calf_rotor">
-    <inertial>
-      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
-      <mass value="0.089" />
-      <inertia ixx="0.000059647" ixy="0.0" ixz="0.0" iyy="0.000111842" iyz="0.0" izz="0.000059647" />
-    </inertial>
-  </link>
-  <joint name="FR_calf_rotor_joint" type="fixed">
-    <origin rpy="0 0 0" xyz="0 0.03235 0" />
-    <parent link="FR_thigh" />
-    <child link="FR_calf_rotor" />
   </joint>
   <link name="FR_foot">
     <inertial>
@@ -501,18 +429,6 @@
     <axis xyz="1 0 0" />
     <limit lower="-1.0472" upper="1.0472" effort="23.7" velocity="30.1" />
   </joint>
-  <link name="RL_hip_rotor">
-    <inertial>
-      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
-      <mass value="0.089" />
-      <inertia ixx="0.000111842" ixy="0.0" ixz="0.0" iyy="0.000059647" iyz="0.0" izz="0.000059647" />
-    </inertial>
-  </link>
-  <joint name="RL_hip_rotor_joint" type="fixed">
-    <origin rpy="0 0 0" xyz="-0.11215 0.04675 0" />
-    <parent link="base" />
-    <child link="RL_hip_rotor" />
-  </joint>
   <link name="RL_thigh">
     <inertial>
       <origin xyz="-0.00374 -0.0223 -0.0327" rpy="0 0 0" />
@@ -522,13 +438,13 @@
     <collision>
       <origin rpy="0 1.5707963267948966 0" xyz="0 0 -0.1065" />
       <geometry>
-        <box size="0.213 0.0245 0.034" />
+        <box size="0.11 0.0245 0.034" />
       </geometry>
     </collision>
     <visual>
       <origin rpy="0 1.5707963267948966 0" xyz="0 0 -0.1065" />
       <geometry>
-        <box size="0.213 0.0245 0.034" />
+        <box size="0.11 0.0245 0.034" />
       </geometry>
       <material name="primitive_gray">
         <color rgba="0.35 0.4 0.45 1" />
@@ -541,18 +457,6 @@
     <child link="RL_thigh" />
     <axis xyz="0 1 0" />
     <limit lower="-0.5236" upper="4.5379" effort="23.7" velocity="30.1" />
-  </joint>
-  <link name="RL_thigh_rotor">
-    <inertial>
-      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
-      <mass value="0.089" />
-      <inertia ixx="0.000059647" ixy="0.0" ixz="0.0" iyy="0.000111842" iyz="0.0" izz="0.000059647" />
-    </inertial>
-  </link>
-  <joint name="RL_thigh_rotor_joint" type="fixed">
-    <origin rpy="0 0 0" xyz="0 -0.00015 0" />
-    <parent link="RL_hip" />
-    <child link="RL_thigh_rotor" />
   </joint>
   <link name="RL_calf">
     <inertial>
@@ -581,7 +485,7 @@
     <parent link="RL_thigh" />
     <child link="RL_calf" />
     <axis xyz="0 1 0" />
-    <limit lower="-2.7227" upper="-0.83776" effort="45.43" velocity="15.70" />
+    <limit lower="-2.7227" upper="-0.83776" effort="35.55" velocity="20.07" />
   </joint>
   <link name="RL_calflower">
     <collision>
@@ -628,18 +532,6 @@
     <parent link="RL_calflower" />
     <child link="RL_calflower1" />
     <axis xyz="0 0 0" />
-  </joint>
-  <link name="RL_calf_rotor">
-    <inertial>
-      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
-      <mass value="0.089" />
-      <inertia ixx="0.000059647" ixy="0.0" ixz="0.0" iyy="0.000111842" iyz="0.0" izz="0.000059647" />
-    </inertial>
-  </link>
-  <joint name="RL_calf_rotor_joint" type="fixed">
-    <origin rpy="0 0 0" xyz="0 -0.03235 0" />
-    <parent link="RL_thigh" />
-    <child link="RL_calf_rotor" />
   </joint>
   <link name="RL_foot">
     <inertial>
@@ -698,18 +590,6 @@
     <axis xyz="1 0 0" />
     <limit lower="-1.0472" upper="1.0472" effort="23.7" velocity="30.1" />
   </joint>
-  <link name="RR_hip_rotor">
-    <inertial>
-      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
-      <mass value="0.089" />
-      <inertia ixx="0.000111842" ixy="0.0" ixz="0.0" iyy="0.000059647" iyz="0.0" izz="0.000059647" />
-    </inertial>
-  </link>
-  <joint name="RR_hip_rotor_joint" type="fixed">
-    <origin rpy="0 0 0" xyz="-0.11215 -0.04675 0" />
-    <parent link="base" />
-    <child link="RR_hip_rotor" />
-  </joint>
   <link name="RR_thigh">
     <inertial>
       <origin xyz="-0.00374 0.0223 -0.0327" rpy="0 0 0" />
@@ -719,13 +599,13 @@
     <collision>
       <origin rpy="0 1.5707963267948966 0" xyz="0 0 -0.1065" />
       <geometry>
-        <box size="0.213 0.0245 0.034" />
+        <box size="0.11 0.0245 0.034" />
       </geometry>
     </collision>
     <visual>
       <origin rpy="0 1.5707963267948966 0" xyz="0 0 -0.1065" />
       <geometry>
-        <box size="0.213 0.0245 0.034" />
+        <box size="0.11 0.0245 0.034" />
       </geometry>
       <material name="primitive_gray">
         <color rgba="0.35 0.4 0.45 1" />
@@ -738,18 +618,6 @@
     <child link="RR_thigh" />
     <axis xyz="0 1 0" />
     <limit lower="-0.5236" upper="4.5379" effort="23.7" velocity="30.1" />
-  </joint>
-  <link name="RR_thigh_rotor">
-    <inertial>
-      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
-      <mass value="0.089" />
-      <inertia ixx="0.000059647" ixy="0.0" ixz="0.0" iyy="0.000111842" iyz="0.0" izz="0.000059647" />
-    </inertial>
-  </link>
-  <joint name="RR_thigh_rotor_joint" type="fixed">
-    <origin rpy="0 0 0" xyz="0 0.00015 0" />
-    <parent link="RR_hip" />
-    <child link="RR_thigh_rotor" />
   </joint>
   <link name="RR_calf">
     <inertial>
@@ -778,7 +646,7 @@
     <parent link="RR_thigh" />
     <child link="RR_calf" />
     <axis xyz="0 1 0" />
-    <limit lower="-2.7227" upper="-0.83776" effort="45.43" velocity="15.70" />
+    <limit lower="-2.7227" upper="-0.83776" effort="35.55" velocity="20.07" />
   </joint>
   <link name="RR_calflower">
     <collision>
@@ -825,18 +693,6 @@
     <parent link="RR_calflower" />
     <child link="RR_calflower1" />
     <axis xyz="0 0 0" />
-  </joint>
-  <link name="RR_calf_rotor">
-    <inertial>
-      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
-      <mass value="0.089" />
-      <inertia ixx="0.000059647" ixy="0.0" ixz="0.0" iyy="0.000111842" iyz="0.0" izz="0.000059647" />
-    </inertial>
-  </link>
-  <joint name="RR_calf_rotor_joint" type="fixed">
-    <origin rpy="0 0 0" xyz="0 0.03235 0" />
-    <parent link="RR_thigh" />
-    <child link="RR_calf_rotor" />
   </joint>
   <link name="RR_foot">
     <inertial>
@@ -892,11 +748,4 @@
     <child link="radar" />
     <axis xyz="0 0 0" />
   </joint>
-  <joint name="front_camera_joint" type="fixed">
-    <origin rpy="0 0 0" xyz="0.32715 -0.00003 0.04297" />
-    <parent link="base" />
-    <child link="front_camera" />
-  </joint>
-  <link name="front_camera">
-  </link>
 </robot>

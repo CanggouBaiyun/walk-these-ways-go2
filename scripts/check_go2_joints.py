@@ -71,7 +71,7 @@ def main() -> None:
         pose.p = gymapi.Vec3(0.0, 0.0, 1.0)
         # Disable self-collisions for this isolated actuator test. No ground is
         # added: collisions and standing are checked in the following milestone.
-        actor = gym.create_actor(env, asset, pose, "go2", 0, 1)
+        actor = gym.create_actor(env, asset, pose, "go2", 0, 0)
         assert actor >= 0
         gym.set_actor_dof_properties(env, actor, props)
         body_names = gym.get_actor_rigid_body_names(env, actor)

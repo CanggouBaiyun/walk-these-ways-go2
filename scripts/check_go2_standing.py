@@ -48,6 +48,8 @@ def main() -> None:
         options.fix_base_link = False
         options.disable_gravity = False
         options.collapse_fixed_joints = True
+        options.flip_visual_attachments = True
+        options.use_mesh_materials = True
         options.override_com = False
         options.override_inertia = False
         options.default_dof_drive_mode = gymapi.DOF_MODE_EFFORT
@@ -79,7 +81,7 @@ def main() -> None:
         pose = gymapi.Transform()
         pose.p = gymapi.Vec3(0.0, 0.0, 0.34)
         # Free-base standing check; self-collisions remain disabled for now.
-        actor = gym.create_actor(env, asset, pose, "go2", 0, 1)
+        actor = gym.create_actor(env, asset, pose, "go2", 0, 0)
         assert actor >= 0
         gym.set_actor_dof_properties(env, actor, props)
         body_names = gym.get_actor_rigid_body_names(env, actor)
@@ -136,14 +138,6 @@ def main() -> None:
         action_scales_sdk = torch.full_like(actions_sdk, 0.25)
         action_scales_sdk[0::3] *= 0.5
 
-        # props 中的关节限位采用仿真器顺序。
-        joint_lower = torch.tensor(
-            props["lower"].copy(), device=dofs.device
-        )
-        joint_upper = torch.tensor(
-            props["upper"].copy(), device=dofs.device
-        )
-
         num_steps = round(10.0 / params.dt)
         print_interval = round(0.5 / params.dt)
 
@@ -166,7 +160,6 @@ def main() -> None:
 
                 action_exec_sdk = actions_sdk.clamp(-10.0, 10.0)
                 target[sdk_to_sim] = (rest[sdk_to_sim] + action_scales_sdk * action_exec_sdk)
-                target.clamp_(min=joint_lower, max=joint_upper)
                 action_updates += 1
 
                 if frame in (

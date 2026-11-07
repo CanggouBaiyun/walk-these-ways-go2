@@ -45,6 +45,7 @@ venv/
 /logs/
 /checkpoints/
 *.pt
+!/resources/actuator_nets/unitree_go1.pt
 *.pth
 *.ckpt
 *.onnx
