@@ -1,0 +1,34 @@
+Walk These Ways on Go2 — third-party notices
+
+Project code is distributed under the root MIT LICENSE. Upstream notices
+remain applicable to adapted components and bundled resources:
+
+* Walk These Ways, MIT Improbable AI Lab (2022), MIT License.
+  https://github.com/Improbable-AI/walk-these-ways
+  Reference: 0e7236bdc81ce855cbe3d70345a7899452bdeb1c
+  The root LICENSE retains its MIT notice. The bundled actuator model has
+  its original notice in resources/actuator_nets/LICENSE.
+
+* Walk These Ways Go2, Liao Dengting (2024), MIT License.
+  https://github.com/Teddy-Liao/walk-these-ways-go2
+  Reference: d00320778c61567379b4a304047955c0c0dcae43
+  The root LICENSE retains its MIT notice.
+
+* RSL-RL, ETH Zurich / Nikita Rudin and NVIDIA (2021), BSD-3-Clause.
+  https://github.com/leggedrobotics/rsl_rl
+  Reference: 2ad79cf0caa85b91721abfe358105f869a784121
+  The PPO/CSE extension builds on this dependency. Its notice is retained
+  in licenses/rsl_rl; the dependency's own license also remains applicable.
+
+* legged_gym, ETH Zurich / Nikita Rudin and NVIDIA (2021), BSD-3-Clause.
+  https://github.com/leggedrobotics/legged_gym
+  The WTW environment methods build on this project. The BSD notice is
+  retained in licenses/legged_gym for adaptations of those methods.
+
+* Unitree Go2 robot descriptions and meshes, BSD-3-Clause.
+  See resources/robots/go2/LICENSE, LICENSE.unitree_ros and SOURCE.json
+  for the respective copyrights, pinned sources and file checksums.
+
+NVIDIA Isaac Gym, CUDA, PyTorch and other external dependencies retain
+their own licenses. Isaac Gym is supplied separately by the user under
+NVIDIA's license and is not redistributed in this repository.

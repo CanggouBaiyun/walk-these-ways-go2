@@ -1,0 +1,12 @@
+{
+  "include": ["go2_gym", "go2_gym_learn", "go2_gym_deploy", "scripts", "tests", "setup.py"],
+  "exclude": ["outputs", "downloads", "references", "build", "dist", "**/__pycache__"],
+  "extraPaths": [
+    ".",
+    "references/rsl_rl",
+    "downloads/IsaacGym_Preview_4_Package/isaacgym/python",
+    "/opt/isaacgym/python"
+  ],
+  "pythonVersion": "3.8",
+  "pythonPlatform": "Linux"
+}

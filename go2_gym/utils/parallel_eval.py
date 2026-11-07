@@ -114,7 +114,8 @@ def initial_states(config, repeats, seed):
     states = []
     for repeat in range(repeats):
         perturbed = repeat > 0
-        uniform = lambda bound: rng.uniform(-bound, bound) if perturbed else 0.0
+        def uniform(bound, perturbed=perturbed):
+            return rng.uniform(-bound, bound) if perturbed else 0.0
         states.append(dict(
             roll=uniform(math.radians(3)), pitch=uniform(math.radians(3)),
             yaw=uniform(math.pi), height=config["initial_base_height"] + uniform(0.01),
@@ -518,7 +519,7 @@ def run_parallel_evaluation(args, load_policy):
             for gait in dict.fromkeys(case["gait"] for case in cases):
                 group = [row for row in rows if row["gait"] == gait]
                 baseline = [row for row in group if row["category"] == "baseline"]
-                def mean(key):
+                def mean(key, baseline=baseline):
                     values = [row[key] for row in baseline if math.isfinite(row[key])]
                     return sum(values)/len(values) if values else math.nan
                 print("Eval: gait={} completed={}/{} failed={} | baseline steady MAE "
