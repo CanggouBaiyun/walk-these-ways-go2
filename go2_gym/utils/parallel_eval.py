@@ -438,7 +438,8 @@ def run_parallel_evaluation(args, load_policy):
     cfg.randomize_initial_state = False
     cfg.num_envs = len(cases)
     for flag in ("command_sampling", "command_curriculum", "gaitwise_curricula",
-                 "randomize_contact_materials", "stance_width_sampling",
+                 "randomize_contact_materials", "randomize_base_mass","stance_width_sampling",
+                 "randomize_motor_strength", "randomize_motor_offset", "randomize_gravity",
                  "footswing_height_sampling", "behavior_command_sampling"):
         setattr(cfg, flag, False)
     max_steps = round(seconds/cfg.policy_dt)

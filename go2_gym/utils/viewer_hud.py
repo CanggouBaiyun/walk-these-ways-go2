@@ -1,9 +1,11 @@
 """Crisp 2D replay information in a mouse-transparent X11 child window."""
 
 import ctypes as ct
+from collections import deque
 import math
 import os
 import time
+from typing import List, Optional
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -260,8 +262,61 @@ class ViewerHUD:
             self._display = None
 
 
+class FootContactFrequency:
+    """Single-leg cycle frequencies from debounced contacts, in SDK foot order."""
+
+    def __init__(self, debounce_s=0.04, average_cycles=3, stale_after_s=2.0):
+        self.debounce_s = debounce_s
+        self.average_cycles = average_cycles
+        self.stale_after_s = stale_after_s
+        self.reset()
+
+    def reset(self):
+        self._contact: List[Optional[bool]] = [None] * 4
+        self._candidate: List[Optional[bool]] = [None] * 4
+        self._candidate_since = [0.0] * 4
+        self._last_touchdown: List[Optional[float]] = [None] * 4
+        self._periods = [deque(maxlen=self.average_cycles) for _ in range(4)]
+
+    def update(self, time_s, contacts):
+        # Contacts must persist for 40 ms on both edges. Timestamp the start of
+        # the stable transition so debounce does not shift touchdown intervals.
+        for foot, contact in enumerate(contacts):
+            contact = bool(contact)
+            if self._contact[foot] is None:
+                # Initial ground contact is not a completed swing/landing.
+                self._contact[foot] = self._candidate[foot] = contact
+                self._candidate_since[foot] = time_s
+            elif contact == self._contact[foot]:
+                self._candidate[foot] = contact
+                self._candidate_since[foot] = time_s
+            else:
+                if contact != self._candidate[foot]:
+                    self._candidate[foot] = contact
+                    self._candidate_since[foot] = time_s
+                if time_s - self._candidate_since[foot] >= self.debounce_s - 1e-9:
+                    self._contact[foot] = contact
+                    if contact:
+                        touchdown = self._candidate_since[foot]
+                        previous = self._last_touchdown[foot]
+                        if previous is not None:
+                            self._periods[foot].append(touchdown - previous)
+                        self._last_touchdown[foot] = touchdown
+
+            previous = self._last_touchdown[foot]
+            if previous is not None and time_s - previous > self.stale_after_s:
+                self._last_touchdown[foot] = None
+                self._periods[foot].clear()
+
+        return [
+            len(periods) / sum(periods) if periods else None
+            for periods in self._periods
+        ]
+
+
 def replay_hud_rows(gait, commands, actual, height, gamepad, *, pitch=None,
-                    body_height_reference=0.30, edit=None, buttons=None):
+                    body_height_reference=0.30, edit=None, buttons=None,
+                    actual_frequency=None):
     white, cyan, green = (0.92, 0.95, 1.0), (0.35, 0.85, 1.0), (0.45, 1.0, 0.65)
     amber = (1.0, 0.80, 0.35)
     selected = None if edit is None else edit["column"]
@@ -270,7 +325,7 @@ def replay_hud_rows(gait, commands, actual, height, gamepad, *, pitch=None,
     # Display nose-up as positive for both command and measured Euler pitch.
     rows = [
         ("GO2 / " + ("GAMEPAD" if gamepad else "FIXED COMMAND"), cyan),
-        (f"GAIT: {gait.upper()}  FREQ: {commands[4]:.2f} HZ", amber if selected == 4 else white),
+        (f"GAIT: {gait.upper()}  FREQ CMD: {commands[4]:.2f} HZ", amber if selected == 4 else white),
         (f"CMD WIDTH/LENGTH: {commands[12]*100:.1f} / {commands[13]*100:.1f} CM",
          amber if selected in (12, 13) else white),
         ("          VX      VY      WZ", white),
@@ -283,6 +338,12 @@ def replay_hud_rows(gait, commands, actual, height, gamepad, *, pitch=None,
          amber if selected == 10 else white),
         (f"FOOT LIFT CMD {commands[9]*100:.1f} CM", amber if selected == 9 else white),
     ]
+    if actual_frequency is not None:
+        frequencies = " / ".join("--" if value is None else f"{value:.2f}" for value in actual_frequency)
+        rows.extend((
+            ("FREQ ACT FR / FL / RR / RL (HZ)", white),
+            (frequencies, green),
+        ))
     if gamepad:
         keys = buttons or dict(select="X", decrease="LB", increase="RB", slower="A", faster="B", reset="Y")
         if edit is not None:

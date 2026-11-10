@@ -1,10 +1,11 @@
-from isaacgym import gymapi, gymtorch, terrain_utils
+from isaacgym import gymapi, gymtorch
 from isaacgym.torch_utils import quat_rotate_inverse
 
 
 import numpy as np
 import torch
 from go2_gym import RESOURCES_DIR
+from go2_gym.utils.terrain import Terrain
 from go2_gym.envs.go2.go2_config import(
     Go2EnvConfig,
     ISAAC_MODEL_PATH,
@@ -31,7 +32,7 @@ class Go2Env:
 
         params = gymapi.SimParams()
         params.up_axis = gymapi.UP_AXIS_Z
-        params.gravity = gymapi.Vec3(0.0, 0.0, -9.81)
+        params.gravity = gymapi.Vec3(0.0, 0.0, -9.8)
         params.dt = self.cfg.sim_dt
         params.substeps = 1
         params.use_gpu_pipeline = True
@@ -64,32 +65,18 @@ class Go2Env:
             self._create_terrain()
             self._create_robot()
             self._init_buffers()
+            self._randomize_gravity()
         except Exception:
             self.close()
             raise
 
     def _create_terrain(self):
-        cfg = self.cfg
-        length_pixels = int(
-            cfg.terrain_length / cfg.terrain_horizontal_scale
-        )
-        width_pixels = int(
-            cfg.terrain_width / cfg.terrain_horizontal_scale
-        )
-        # 对齐 WTW-Go2 当前启用的平地配置和网格分辨率。
-        self.height_field_raw = np.zeros(
-            (
-                cfg.terrain_num_rows * length_pixels,
-                cfg.terrain_num_cols * width_pixels,
-            ),
-            dtype=np.int16,
-        )
-        vertices, triangles = terrain_utils.convert_heightfield_to_trimesh(
-            self.height_field_raw,
-            cfg.terrain_horizontal_scale,
-            cfg.terrain_vertical_scale,
-            slope_threshold=0.75,
-        )
+        self.terrain = Terrain(self.cfg)
+        self.height_field_raw = self.terrain.height_field_raw
+
+        vertices = self.terrain.vertices
+        triangles = self.terrain.triangles
+
         ground = gymapi.TriangleMeshParams()
         ground.nb_vertices = vertices.shape[0]
         ground.nb_triangles = triangles.shape[0]
@@ -199,6 +186,16 @@ class Go2Env:
                 self.num_envs, device="cpu"
             ).uniform_(*self.cfg.restitution_range).numpy()
 
+        asset_body_names = self.gym.get_asset_rigid_body_names(self.asset)
+        base_index = asset_body_names.index("base")
+        # 每个机器人对应一个附加质量，单位为kg
+        self.added_base_masses_np = np.zeros(
+            self.num_envs, dtype=np.float32
+        )
+        if self.cfg.randomize_base_mass:
+            self.added_base_masses_np[:] = torch.empty(self.num_envs, device="cpu").uniform_(*self.cfg.added_mass_range).numpy()
+
+
         for env_id in range(self.num_envs):
             env_handle = self.gym.create_env(
                 self.sim,
@@ -222,6 +219,27 @@ class Go2Env:
                 raise RuntimeError(
                     f"Go2 actor creation failed in env {env_id}"
                 )
+
+            body_props = self.gym.get_actor_rigid_body_properties(
+                env_handle, actor_handle
+            )
+
+            body_props[base_index].mass += float(
+                self.added_base_masses_np[env_id]
+            )
+
+            body_props[base_index].com = gymapi.Vec3(0.0, 0.0, 0.0)
+
+            if not self.gym.set_actor_rigid_body_properties(
+                env_handle,
+                actor_handle,
+                body_props,
+                recomputeInertia=True,
+            ):
+                raise RuntimeError(
+                    f"Rigid body property assignment failed in env {env_id}"
+                )
+
 
             shape_props = self.gym.get_actor_rigid_shape_properties(
                 env_handle, actor_handle
@@ -341,6 +359,23 @@ class Go2Env:
             device=self.device,
         )
         self.gravity_world[:, 2] = -1.0
+
+        # 全部环境共享一个三轴重力扰动，单位 m/s²。
+        self.gravity_offset = torch.zeros(
+            3, dtype=self.dof_state.dtype, device=self.device
+        )
+
+        self.gravity_rand_interval_steps = max(
+            1,
+            int(np.ceil(
+                self.cfg.gravity_rand_interval_s / self.cfg.policy_dt
+            )),
+        )
+
+        self.gravity_rand_duration_steps = int(np.ceil(
+            self.gravity_rand_interval_steps * self.cfg.gravity_impulse_duration
+        ))
+
         self.dof_pos = self.dof_state[:, :, 0]
         self.dof_vel = self.dof_state[:, :, 1]
 
@@ -357,6 +392,14 @@ class Go2Env:
         self.actions = torch.zeros_like(self.target)
         self.previous_actions = torch.zeros_like(self.actions)
         self.previous_previous_actions = torch.zeros_like(self.actions)
+
+        # 仿真器关节顺序，形状均为 (num_envs, 12)。
+        self.motor_strengths = torch.ones_like(self.actions)
+        self.motor_offsets = torch.zeros_like(self.actions)
+
+        self.motor_rand_interval_steps = max(
+            1, int(np.ceil(self.cfg.rand_interval_s / self.cfg.policy_dt))
+        )
 
         # 训练、观测、动作和执行器统一采用模型导入顺序。
         # 长度为 delay + 1，队首是当前真正执行的命令
@@ -571,6 +614,54 @@ class Go2Env:
         return obs, None, rewards, dones, infos
 
     @torch.no_grad()
+    def _randomize_gravity(self, offset=None):
+        if offset is None:
+            self.gravity_offset.zero_()
+
+            if self.cfg.randomize_gravity:
+                self.gravity_offset.uniform_(*self.cfg.gravity_range)
+        else:
+            self.gravity_offset.copy_(
+                self.gravity_offset.new_tensor(offset)
+            )
+
+        gravity = (
+            self.gravity_offset
+            + self.gravity_offset.new_tensor((0.0, 0.0, -9.8))
+        )
+
+        params = self.gym.get_sim_params(self.sim)
+        params.gravity = gymapi.Vec3(*gravity.cpu().tolist())
+        self.gym.set_sim_params(self.sim, params)
+
+        # 观测使用实际重力的单位方向，而不是加速度大小
+        self.gravity_world.copy_(
+            gravity / gravity.norm()
+        )
+
+
+    @torch.no_grad()
+    def _randomize_motor_props(self, env_ids):
+        count = env_ids.numel()
+        if count == 0:
+            return
+        if self.cfg.randomize_motor_strength:
+            # 每台机器人采样一个值，给它的12个关节
+            self.motor_strengths[env_ids] = torch.empty(
+                (count, 1),
+                device=self.device,
+                dtype=self.actions.dtype,
+            ).uniform_(*self.cfg.motor_strength_range)
+
+        if self.cfg.randomize_motor_offset:
+            # 每个关节分别采样
+            self.motor_offsets[env_ids] = torch.empty(
+                (count, self.num_actions),
+                device=self.device,
+                dtype=self.actions.dtype,
+            ).uniform_(*self.cfg.motor_offset_range)
+
+    @torch.no_grad()
     def _advance_physics(self, actions: torch.Tensor):
         expected_shape = (self.num_envs, self.num_actions)
         if tuple(actions.shape) != expected_shape:
@@ -601,7 +692,9 @@ class Go2Env:
 
             if self.cfg.control_type == "actuator_net":
                 # 与预训练模型保持相同符号：实际角度 - 目标角度
-                joint_pos_err = self.dof_pos - self.target
+                joint_pos_err = (
+                    self.dof_pos - self.target + self.motor_offsets
+                )
 
                 actuator_inputs = torch.stack(
                     (
@@ -631,10 +724,19 @@ class Go2Env:
                 self.joint_vel_last.copy_(self.dof_vel)
 
             elif self.cfg.control_type == "P":
-                torques = (self.cfg.kp * (self.target - self.dof_pos) - self.cfg.kd * self.dof_vel)
-            else: raise ValueError(f"Unknown control type: {self.cfg.control_type}")
+                torques = (
+                    self.cfg.kp
+                    * (self.target - self.dof_pos + self.motor_offsets)
+                    - self.cfg.kd * self.dof_vel
+                )
+            else:
+                raise ValueError(
+                    f"Unknown control type: {self.cfg.control_type}"
+                )
 
             #两种控制方式都执行最终力矩限幅
+            torques = torques * self.motor_strengths
+
             self.torques.copy_(
                 torques.clamp(-self.torque_limits, self.torque_limits)
             )
@@ -665,6 +767,22 @@ class Go2Env:
         self.gait_phase.add_(
             self.commands[:, 4] * self.cfg.policy_dt
         ).remainder_(1.0)
+
+        # 与上游一致：按各环境的回合计时，每 4 秒更新电机参数。
+        motor_rand_ids = (
+            self.episode_steps % self.motor_rand_interval_steps == 0
+        ).nonzero(as_tuple=False).flatten()
+        self._randomize_motor_props(motor_rand_ids)
+
+        if self.cfg.randomize_gravity:
+            # 重力属于整个仿真，按全局控制步计时，回合重置不清零。
+            if self.action_updates % self.gravity_rand_interval_steps == 0:
+                self._randomize_gravity()
+
+            if (
+                self.action_updates - self.gravity_rand_duration_steps
+            ) % self.gravity_rand_interval_steps == 0:
+                self._randomize_gravity((0.0, 0.0, 0.0))
 
     def _finish_step_history(self):
         # 必须放在重置及观测计算之后，与上游 last_* 更新位置一致。
@@ -875,6 +993,8 @@ class Go2Env:
         # 先用上一段命令的成绩更新课程，再抽取重置状态。
         if self.cfg.command_sampling:
             self._resample_commands(env_ids)
+
+        self._randomize_motor_props(env_ids)
 
         # 根状态使用世界坐标，只恢复选中环境的位置、姿态和速度。
         self.root_states[env_ids] = 0.0

@@ -77,6 +77,10 @@ def main():
         env_cfg.stance_width_sampling = True
         env_cfg.footswing_height_sampling = True
         env_cfg.randomize_contact_materials = True
+        env_cfg.randomize_base_mass = True
+        env_cfg.randomize_motor_strength = True
+        env_cfg.randomize_motor_offset = True
+        env_cfg.randomize_gravity = True
         env_cfg.add_noise = True
         env_cfg.randomize_initial_state = True
 

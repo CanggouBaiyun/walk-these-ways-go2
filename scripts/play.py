@@ -23,7 +23,7 @@ from go2_gym.envs.go2.go2_config import (
 from go2_gym.envs.wrappers.history_wrapper import HistoryWrapper
 from go2_gym_learn.env_adapter import RslRlEnv
 from go2_gym_learn.ppo_cse.actor_critic import ActorCriticCSE
-from go2_gym.utils.viewer_hud import ViewerHUD, replay_hud_rows
+from go2_gym.utils.viewer_hud import FootContactFrequency, ViewerHUD, replay_hud_rows
 from go2_gym.utils.gamepad import LinuxGamepad, GamepadDisconnected, resolve_yaw_axis
 
 GAMEPAD_GAITS = {"up": "trot", "right": "pace", "down": "bound", "left": "pronk"}
@@ -201,6 +201,14 @@ def main():
     parser.add_argument("--body-pitch", type=float, default=None, help="pitch command in rad; positive is nose-up")
     parser.add_argument("--stance-length", type=float, default=None)
     parser.add_argument("--gait", choices=tuple(GAIT_PHASES),default=None, help="select the commanded gait")
+    parser.add_argument(
+        "--terrain", choices=("flat", "platforms"), default="flat",
+        help="terrain used for replay",
+    )
+    parser.add_argument(
+        "--platform-height", type=float, default=None,
+        help="maximum platform height magnitude in meters",
+    )
     parser.add_argument("--csv", type=Path, default=None, help="save per-step tracking data")
     parser.add_argument("--no-hud", action="store_true", help="hide the top-left replay information")
     parser.add_argument("--gamepad-device", type=Path, default=Path("/dev/input/gamepad"))
@@ -221,6 +229,17 @@ def main():
     parser.add_argument("--gamepad-invert-vy-axis", action="store_true", help="reverse sideways stick direction")
     parser.add_argument("--gamepad-invert-yaw-axis", action="store_true", help="reverse turning stick direction")
     args = parser.parse_args()
+
+    if args.platform_height is not None:
+        if args.terrain != "platforms":
+            parser.error("--platform-height requires --terrain platforms")
+        if not (
+            math.isfinite(args.platform_height)
+            and 0.0 < args.platform_height <= 0.5
+        ):
+            parser.error("--platform-height must be in (0, 0.5] m")
+    if args.evaluate and args.terrain != "flat":
+        parser.error("Platform terrain currently supports replay only; --evaluate uses flat ground")
 
     if args.evaluate:
         if args.gamepad or any(getattr(args, key) is not None for key in (
@@ -258,11 +277,26 @@ def main():
     if snapshot.get("environment_implementation") != ENVIRONMENT_IMPLEMENTATION:
         parser.error("Checkpoint uses the old SDK-order environment; replay requires a new native-order run")
     env_cfg = Go2EnvConfig(**snapshot["environment"])
+    env_cfg.terrain_type = args.terrain
+
+    if args.terrain == "platforms":
+        env_cfg.terrain_length = 5.0
+        env_cfg.terrain_width = 5.0
+        env_cfg.terrain_num_rows = 6
+        env_cfg.terrain_num_cols = 6
+        env_cfg.terrain_center_span = 1
+
+        if args.platform_height is not None:
+            env_cfg.terrain_max_platform_height = args.platform_height
     env_cfg.num_envs = 1
     env_cfg.command_sampling = False
     env_cfg.command_curriculum = False
     env_cfg.gaitwise_curricula = False
     env_cfg.randomize_contact_materials = False
+    env_cfg.randomize_base_mass = False
+    env_cfg.randomize_motor_strength = False
+    env_cfg.randomize_motor_offset = False
+    env_cfg.randomize_gravity = False
     env_cfg.add_noise = False
     env_cfg.randomize_initial_state = False
     env_cfg.stance_width_sampling = False
@@ -513,15 +547,16 @@ def main():
         env.viewer = gym.create_viewer(env.sim, camera_props)
         if env.viewer is None:
             raise RuntimeError("Viewer creation failed")
+        viewer = env.viewer
         if hud is not None:
             # Some viewer backends map their native window on the first draw.
             gym.step_graphics(env.sim)
-            gym.draw_viewer(env.viewer, env.sim, True)
-            gym.poll_viewer_events(env.viewer)
-            viewer_size = gym.get_viewer_size(env.viewer)
+            gym.draw_viewer(viewer, env.sim, True)
+            gym.poll_viewer_events(viewer)
+            viewer_size = gym.get_viewer_size(viewer)
             hud.attach(
                 viewer_size=(int(viewer_size.x), int(viewer_size.y)),
-                poll_events=lambda: gym.poll_viewer_events(env.viewer),
+                poll_events=lambda: gym.poll_viewer_events(viewer),
             )
 
         policy_env.reset()
@@ -586,6 +621,7 @@ def main():
         manual_resets = 0
         gait_switches = 0
         previous_terminated = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
+        frequency_tracker = FootContactFrequency()
 
         with torch.inference_mode():
             while max_steps is None or completed_steps < max_steps:
@@ -619,6 +655,7 @@ def main():
                             policy_env.reset()
                             obs = policy_env.get_observations()
                             previous_terminated.zero_()
+                            frequency_tracker.reset()
                             manual_resets += 1
                         if trained_multigait:
                             direction = gamepad.consume_dpad()
@@ -627,6 +664,7 @@ def main():
                                 if selected_gait != gait_name:
                                     gait_name = selected_gait
                                     _set_gait_command(env, gait_name)
+                                    frequency_tracker.reset()
                                     gait_switches += 1
                                     print("Gait: {}".format(gait_name), flush=True)
                         if len(behavior_options) > 1 and gamepad.consume_press(args.gamepad_parameter_button):
@@ -780,6 +818,17 @@ def main():
 
                 gym.step_graphics(env.sim)
                 if hud is not None:
+                    # Use actual foot contacts after each policy step, not the
+                    # command clock. Reset/fall transitions must not form cycles.
+                    if infos["terminated"][0].item() or infos["truncated"][0].item():
+                        frequency_tracker.reset()
+                    contacts = (
+                        env.contact_forces[0, env.feet_indices_sdk, 2]
+                        > env.cfg.feet_contact_force_threshold
+                    ).tolist()
+                    actual_frequency = frequency_tracker.update(
+                        completed_steps * env_cfg.policy_dt, contacts,
+                    )
                     hud_linear, hud_angular = env._get_base_velocities()
                     hud_actual = [hud_linear[0, 0].item(), hud_linear[0, 1].item(), hud_angular[0, 2].item()]
                     qx, qy, qz, qw = env.root_states[0, 3:7].tolist()
@@ -792,6 +841,7 @@ def main():
                         body_height_reference=env.cfg.body_height_reference,
                         edit=behavior_options[behavior_selection] if behavior_options else None,
                         buttons=gamepad_hud_buttons,
+                        actual_frequency=actual_frequency,
                     )
                     hud.update(rows)
                 gym.draw_viewer(env.viewer, env.sim, True)

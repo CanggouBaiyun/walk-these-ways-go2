@@ -47,10 +47,34 @@ class Go2EnvConfig:
     terrain_horizontal_scale: float = 0.1
     terrain_vertical_scale: float = 0.005
     terrain_center_span: int = 4
+    terrain_type: str = "flat"
+    terrain_max_platform_height: float = 0.16
     randomize_contact_materials: bool = False
     friction_range: tuple = (0.1, 3.0)
     restitution_range: tuple = (0.0, 0.4)
 
+    # 基座附加质量： 每个机器人创建时采样一次，单位kg
+    randomize_base_mass: bool = False
+    added_mass_range: tuple = (-1.0, 3.0)
+
+    # 电机强度： 每台机器人采样一个倍率，12个关节共享
+    randomize_motor_strength: bool = False
+    motor_strength_range:  tuple = (0.9, 1.1)
+
+    # 电机位置偏置： 12个关节分别采样，单位rad
+    randomize_motor_offset: bool = False
+    motor_offset_range: tuple = (-0.02, 0.02)
+
+    #电机参数在回合重置及每隔该时间重新采样
+    rand_interval_s: float = 4.0
+
+    # 重力扰动： 叠加到名义重力上的三轴加速度,，单位 m/s²
+    randomize_gravity: bool = False
+    gravity_range: tuple = (-1.0, 1.0)
+    gravity_rand_interval_s: float = 8.0
+
+    # 扰动持续时间占更新周期的比例
+    gravity_impulse_duration: float = 0.99
 
 
     sim_dt: float = 0.005
