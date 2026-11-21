@@ -57,6 +57,11 @@ class ActorCriticCSE(RslActorCritic):
         actor_input = self._get_actor_input(observations)
         return super().act_inference(actor_input)
 
+    def act_with_privileged(self, observations, privileged_obs):
+        """Diagnostic inference with true domain parameters; weights stay fixed."""
+        actor_input = torch.cat((observations, privileged_obs), dim=-1)
+        return super().act_inference(actor_input)
+
     def evaluate(self, critic_observations, privileged_obs=None, **kwargs):
         # 同时支持父类的已拼接输入，以及 CSE 的历史 + 特权观测。
         critic_input = critic_observations

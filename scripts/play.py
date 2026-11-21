@@ -29,8 +29,100 @@ from go2_gym.utils.gamepad import LinuxGamepad, GamepadDisconnected, resolve_yaw
 GAMEPAD_GAITS = {"up": "trot", "right": "pace", "down": "bound", "left": "pronk"}
 
 
+def wrap_angle(angle):
+    return math.atan2(math.sin(angle), math.cos(angle))
+
+
+def heading_state(quaternion, angular_velocity_world):
+    """Heading and its derivative from xyzw orientation and WORLD angular rate.
+
+    Project the body's forward axis onto the ground. This avoids mistaking body
+    z angular velocity for heading rate when the robot rolls or pitches.
+    """
+    if not all(math.isfinite(v) for v in (*quaternion, *angular_velocity_world)):
+        return 0.0, 0.0, False
+    norm = math.sqrt(sum(v*v for v in quaternion))
+    if norm < 1e-8:
+        return 0.0, 0.0, False
+    x, y, z, w = (v / norm for v in quaternion)
+    fx = 1.0 - 2.0*(y*y + z*z)
+    fy = 2.0*(x*y + w*z)
+    fz = 2.0*(x*z - w*y)
+    horizontal_sq = fx*fx + fy*fy
+    yaw = math.atan2(fy, fx)
+    if horizontal_sq < 0.04:  # heading is ill-defined with the body near vertical
+        return yaw, 0.0, False
+    wx, wy, wz = angular_velocity_world
+    yaw_rate = wz - fz*(wx*fx + wy*fy)/horizontal_sq
+    return yaw, yaw_rate, True
+
+
+class HeadingHold:
+    """Turn on request; hold the release heading using a filtered PD command."""
+    def __init__(self, kp=1.5, kd=0.2, max_rate=0.5, rate_filter_tau=0.1,
+                 command_bounds=(-2.0, 2.0)):
+        settings = (kp, kd, max_rate, rate_filter_tau, *command_bounds)
+        if not all(math.isfinite(v) for v in settings):
+            raise ValueError('heading controller settings must be finite')
+        if kp < 0 or kd < 0 or max_rate <= 0 or rate_filter_tau < 0:
+            raise ValueError('heading gains/tau must be nonnegative; max rate must be positive')
+        low, high = command_bounds
+        if not low < 0 < high:
+            raise ValueError('heading controller needs negative and positive yaw commands')
+        self.kp, self.kd = kp, kd
+        self.low, self.high = max(low, -max_rate), min(high, max_rate)
+        self.rate_filter_tau = rate_filter_tau
+        self.reset()
+
+    def reset(self):
+        self.reference = None
+        self.yaw = self.error = self.output = 0.0
+        self.filtered_rate = None
+        self.mode = 'INIT'
+
+    def update(self, requested_rate, yaw, yaw_rate, dt, *, active=True):
+        if not math.isfinite(dt) or dt <= 0:
+            raise ValueError('heading controller dt must be positive and finite')
+        self.yaw = yaw
+        if not active:
+            # Fall/reset recovery must not retain an old target or derivative.
+            self.reset()
+            self.yaw = yaw
+            self.mode = 'SUSPENDED'
+            self.output = requested_rate
+            return self.output
+        alpha = dt / (self.rate_filter_tau + dt)
+        self.filtered_rate = (yaw_rate if self.filtered_rate is None else
+                              self.filtered_rate + alpha*(yaw_rate-self.filtered_rate))
+        if abs(requested_rate) > 1e-6:
+            # A deliberate turn is passed through, without heading correction.
+            self.reference = yaw
+            self.error = 0.0
+            self.mode = 'TURN'
+            self.output = requested_rate
+            return self.output
+        if self.reference is None or self.mode != 'HOLD':
+            self.reference = yaw  # capture current heading at startup/release
+        self.mode = 'HOLD'
+        self.error = wrap_angle(self.reference - yaw)
+        correction = self.kp*self.error - self.kd*self.filtered_rate
+        self.output = max(self.low, min(self.high, correction))
+        return self.output
+
+    def hud_rows(self):
+        rows = [('HEADING ' + self.mode, (.35, .85, 1))]
+        if self.reference is not None:
+            rows.append(('HDG REF {:+.1f} / ACT {:+.1f} DEG'.format(
+                math.degrees(self.reference), math.degrees(self.yaw)), (.92, .95, 1)))
+            rows.append(('HDG ERR {:+.1f} DEG'.format(math.degrees(self.error)), (.92, .95, 1)))
+        rows.append(('POLICY WZ {:+.3f} RAD/S'.format(self.output), (1, .80, .35)))
+        return rows
+
+
 def _gamepad_behavior_options(config):
     """Editable commands supported by this checkpoint's saved training ranges."""
+    if config.get("gait_free", False):
+        return []
     options = []
     for key, label, column, flag, range_key, step in (
         ("width", "WIDTH", 12, "stance_width_sampling", "stance_width_range", 0.01),
@@ -106,7 +198,7 @@ def _apply_gamepad_command(env, policy_env, vx, vy=0.0, yaw_rate=0.0):
     env.commands[:, 2] = yaw_rate
     # 交互时只覆盖命令字段；保留 step 返回的动作历史和时钟。
     env.obs_buf[:, 3:18] = (
-        env.commands * env.command_scales
+        env._get_command_observations()
     ).clamp(-env.cfg.clip_observations, env.cfg.clip_observations)
     current_obs = env.get_observations()
     if policy_env.use_history:
@@ -158,6 +250,8 @@ def _load_replay_policy(env, snapshot, checkpoint):
     if (snapshot.get("environment_implementation") != ENVIRONMENT_IMPLEMENTATION
             or checkpoint.get("environment_implementation") != ENVIRONMENT_IMPLEMENTATION):
         raise ValueError("Checkpoint environment implementation mismatch; use a new native-order run")
+    if bool(snapshot["environment"].get("gait_free", False)) != bool(checkpoint.get("gait_free", False)):
+        raise ValueError("Checkpoint and saved configuration disagree on gait-free mode")
     if snapshot.get("observation_mode", "single") == "history":
         policy_env = RslRlEnv(HistoryWrapper(env))
     else:
@@ -188,10 +282,18 @@ def main():
     parser.add_argument("--eval-random", type=int, default=8, help="mixed-command cases per gait, in addition to single-parameter probes")
     parser.add_argument("--eval-seed", type=int, default=123)
     parser.add_argument("--eval-output", type=Path, default=None)
+    parser.add_argument("--eval-profile", choices=("core", "full"), default="full",
+                        help="core: paired velocity tests within vx/wz +/-1 and vy +/-0.3; full: saved ranges and behavior probes")
+    parser.add_argument("--eval-materials", choices=("nominal", "randomized"), default="nominal",
+                        help="paired contact materials for CSE diagnostics")
+    parser.add_argument("--cse-input", choices=("estimated", "oracle"), default="estimated",
+                        help="oracle supplies true friction/restitution to the fixed actor for diagnosis")
     parser.add_argument("--seconds", type=float, default=None, help="duration; 0 runs until viewer closes; default: gamepad unlimited, fixed commands 30s")
     control = parser.add_mutually_exclusive_group()
     control.add_argument("--vx", type=float, default=None)
     control.add_argument("--gamepad", action="store_true", help="control velocity commands with a gamepad")
+    parser.add_argument("--heading-hold", action="store_true",
+                        help="gamepad heading PD: turn with the stick, hold heading on release")
     parser.add_argument("--vy", type=float, default=None, help="fixed sideways velocity in m/s; positive is left")
     parser.add_argument("--yaw-rate", type=float, default=None, help="fixed turn rate in rad/s; positive turns left")
     parser.add_argument("--frequency", type=float, default=None)
@@ -230,6 +332,8 @@ def main():
     parser.add_argument("--gamepad-invert-yaw-axis", action="store_true", help="reverse turning stick direction")
     args = parser.parse_args()
 
+    if args.heading_hold and not args.gamepad:
+        parser.error("--heading-hold requires --gamepad")
     if args.platform_height is not None:
         if args.terrain != "platforms":
             parser.error("--platform-height requires --terrain platforms")
@@ -255,6 +359,8 @@ def main():
         return
     if args.headless or args.eval_output is not None:
         parser.error("--headless and --eval-output require --evaluate")
+    if args.eval_materials != "nominal" or args.eval_profile != "full":
+        parser.error("--eval-materials and --eval-profile require --evaluate")
     seconds = args.seconds if args.seconds is not None else (0.0 if args.gamepad else 30.0)
     if not math.isfinite(seconds) or seconds < 0:
         parser.error("seconds must be nonnegative; 0 means unlimited")
@@ -277,6 +383,11 @@ def main():
     if snapshot.get("environment_implementation") != ENVIRONMENT_IMPLEMENTATION:
         parser.error("Checkpoint uses the old SDK-order environment; replay requires a new native-order run")
     env_cfg = Go2EnvConfig(**snapshot["environment"])
+    if env_cfg.gait_free and any(value is not None for value in (
+        args.gait, args.frequency, args.stance_width, args.footswing_height,
+        args.body_height_offset, args.body_pitch, args.stance_length,
+    )):
+        parser.error("Gait-free policies accept velocity commands only; behavior controls are unavailable")
     env_cfg.terrain_type = args.terrain
 
     if args.terrain == "platforms":
@@ -314,6 +425,7 @@ def main():
     gamepad_axes: Tuple[int, ...] = ()
     gamepad_yaw_axis = 0
     gamepad_ranges = []
+    heading_controller = None
     adjust_buttons = (args.gamepad_width_decrease_button, args.gamepad_width_increase_button)
     frequency_buttons = (args.gamepad_frequency_decrease_button, args.gamepad_frequency_increase_button)
     if args.gamepad:
@@ -361,6 +473,8 @@ def main():
         ),
         "custom",
     )
+    if env_cfg.gait_free:
+        gait_name = "gait_free"
 
     if args.gamepad:
         try:
@@ -371,6 +485,11 @@ def main():
             parser.error(str(error))
         if not 0.0 <= args.gamepad_deadzone < 1.0:
             parser.error("gamepad-deadzone must be in [0, 1)")
+        if args.heading_hold:
+            try:
+                heading_controller = HeadingHold(command_bounds=gamepad_ranges[2])
+            except ValueError as error:
+                parser.error(str(error))
         gamepad_axes = (
             (args.gamepad_axis, args.gamepad_vy_axis)
             + (() if args.gamepad_yaw_axis is None else (args.gamepad_yaw_axis,))
@@ -532,11 +651,16 @@ def main():
                     flush=True,
                 )
 
+        from go2_gym.utils.parallel_eval import configure_evaluation_ground, policy_actions
+        if seconds > 0.0 and not args.gamepad:
+            configure_evaluation_ground(env_cfg, [commands], seconds)
         env = Go2Env(
             env_cfg, headless=False,
             auto_reset=not args.gamepad, episode_timeout=not args.gamepad,
         )
         policy_env, policy = _load_replay_policy(env, snapshot, checkpoint)
+        if args.cse_input == "oracle" and not isinstance(policy, ActorCriticCSE):
+            parser.error("--cse-input oracle requires a CSE checkpoint")
 
         gym = env.gym
         camera_props = gymapi.CameraProperties()
@@ -585,6 +709,8 @@ def main():
                     for name in SDK_JOINT_NAMES
                 ),
                 "joint_target_clipping",
+                "cse_input",
+                "policy_wz", "heading_hold_mode",
             ))
 
         # 自己保存观察角度和距离，避免跟随逻辑覆盖鼠标操作。
@@ -622,6 +748,7 @@ def main():
         gait_switches = 0
         previous_terminated = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
         frequency_tracker = FootContactFrequency()
+        requested_velocity = list(commands[:3])
 
         with torch.inference_mode():
             while max_steps is None or completed_steps < max_steps:
@@ -656,6 +783,8 @@ def main():
                             obs = policy_env.get_observations()
                             previous_terminated.zero_()
                             frequency_tracker.reset()
+                            if heading_controller is not None:
+                                heading_controller.reset()
                             manual_resets += 1
                         if trained_multigait:
                             direction = gamepad.consume_dpad()
@@ -699,9 +828,18 @@ def main():
                         env.commands[:, :3] = 0.0
                         print("Gamepad disconnected; ending replay.", flush=True)
                         break
+                    requested_velocity = command.copy()
+                    if heading_controller is not None:
+                        root = env.root_states[0].tolist()
+                        yaw, rate, valid = heading_state(root[3:7], root[10:13])
+                        command[2] = heading_controller.update(
+                            requested_velocity[2], yaw, rate, env_cfg.policy_dt,
+                            active=valid and not previous_terminated[0].item(),
+                        )
                     obs = _apply_gamepad_command(env, policy_env, *command)
 
-                target_velocity_sum += env.commands[0, 0].item()
+                targets = requested_velocity if args.gamepad else env.commands[0, :3].tolist()
+                target_velocity_sum += targets[0]
 
                 # 机身坐标系的前向速度，用来和 vx 命令比较。
                 linear_velocity, angular_velocity = env._get_base_velocities()
@@ -709,7 +847,6 @@ def main():
                 lateral_speed_abs_sum += linear_velocity[0, 1].abs().item()
                 yaw_rate_abs_sum += angular_velocity[0, 2].abs().item()
                 actual = [linear_velocity[0, 0].item(), linear_velocity[0, 1].item(), angular_velocity[0, 2].item()]
-                targets = env.commands[0, :3].tolist()
                 lateral_velocity_sum += actual[1]
                 yaw_rate_sum += actual[2]
                 target_lateral_sum += targets[1]
@@ -753,11 +890,15 @@ def main():
                     front_width = (foot_y[1] - foot_y[0]).item()  # FL - FR
                     rear_width = (foot_y[3] - foot_y[2]).item()   # RL - RR
                     if not args.gamepad and env.episode_steps[0].item() > 0:
-                        reward_details = torch.stack(
-                            [
+                        raibert_errors = (
+                            [torch.full_like(env.rew_buf[0], math.nan)] * 2
+                            if env_cfg.gait_free else [
                                 env.reward_model.raibert_error_x[0],
                                 env.reward_model.raibert_error_y[0],
                             ]
+                        )
+                        reward_details = torch.stack(
+                            raibert_errors
                             + [
                                 env.reward_terms[name][0]
                                 for name in reward_names
@@ -769,8 +910,8 @@ def main():
                         completed_steps * env_cfg.policy_dt,
                         int(env.episode_steps[0].item()),
                         gait_name,
-                        env.commands[0, 12].item(),
-                        env.commands[0, 4].item(),
+                        math.nan if env_cfg.gait_free else env.commands[0, 12].item(),
+                        math.nan if env_cfg.gait_free else env.commands[0, 4].item(),
                         front_width,
                         rear_width,
                         *targets,
@@ -787,14 +928,21 @@ def main():
                         *env.target[0, env.sdk_indices].tolist(),
                         *env.dof_pos[0, env.sdk_indices].tolist(),
                         False,
+                        args.cse_input,
+                        env.commands[0, 2].item(),
+                        heading_controller.mode if heading_controller is not None else "OFF",
                     ))
 
                 # 使用动作均值，不加入训练时的随机采样噪声。
-                actions = policy.act_inference(obs)
+                actions = policy_actions(policy, obs, env, args.cse_input)
                 obs, _, _, _, infos = policy_env.step(actions)
 
                 falls += int((infos["terminated"] & ~previous_terminated).sum().item())
                 previous_terminated.copy_(infos["terminated"])
+                if heading_controller is not None and (
+                    infos["terminated"][0].item() or infos["truncated"][0].item()
+                ):
+                    heading_controller.reset()
                 if env.auto_reset:
                     previous_terminated.zero_()
                 timeouts += int(infos["truncated"].sum().item())
@@ -831,10 +979,13 @@ def main():
                     )
                     hud_linear, hud_angular = env._get_base_velocities()
                     hud_actual = [hud_linear[0, 0].item(), hud_linear[0, 1].item(), hud_angular[0, 2].item()]
+                    hud_commands = env.commands[0].tolist()
+                    if args.gamepad:
+                        hud_commands[:3] = requested_velocity
                     qx, qy, qz, qw = env.root_states[0, 3:7].tolist()
                     pitch = math.asin(max(-1.0, min(1.0, 2.0 * (qw * qy - qz * qx))))
                     rows = replay_hud_rows(
-                        gait_name, env.commands[0].tolist(), hud_actual,
+                        gait_name, hud_commands, hud_actual,
                         (env.root_states[0, 2] - env.env_origins[0, 2]).item(),
                         args.gamepad,
                         pitch=pitch,
@@ -842,6 +993,11 @@ def main():
                         edit=behavior_options[behavior_selection] if behavior_options else None,
                         buttons=gamepad_hud_buttons,
                         actual_frequency=actual_frequency,
+                        gait_free=env_cfg.gait_free,
+                    )
+                    rows[7:7] = (
+                        heading_controller.hud_rows() if heading_controller is not None
+                        else [("HEADING OFF", (0.92, 0.95, 1.0))]
                     )
                     hud.update(rows)
                 gym.draw_viewer(env.viewer, env.sim, True)
@@ -871,11 +1027,17 @@ def main():
                     f"max_drift={max_lateral_drift:.3f}m "
                     f"max_heading={math.degrees(max_heading_error):.1f}deg "
                 )
+            behavior_summary = (
+                "" if env_cfg.gait_free
+                else f"stance_width={env_cfg.default_commands[12]:.3f}m "
+            )
             print(
                 f"Replay: "
                 f"gait={gait_name} gait_switches={gait_switches} "
+                f"cse_input={args.cse_input} "
+                f"heading_hold={'on' if heading_controller is not None else 'off'} "
                 f"joint_target_clip=off "
-                f"stance_width={env_cfg.default_commands[12]:.3f}m "
+                f"{behavior_summary}"
                 f"duration={completed_steps * env_cfg.policy_dt:.1f}s "
                 f"{target_summary}"
                 f"mean_vx={velocity_sum / completed_steps:.3f}m/s "

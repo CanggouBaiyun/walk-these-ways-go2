@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def load_rsl_source() -> None:
@@ -18,7 +18,7 @@ def load_rsl_source() -> None:
     for name, expected in manifest["sha256"].items():
         path = directory / name
         if not path.is_file():
-            raise RuntimeError(f"Missing RSL-RL source: {path}. See the M1 section in REPRODUCTION.md.")
+            raise RuntimeError(f"Missing RSL-RL source: {path}. See the M1 section in docs/reproduction.md.")
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise RuntimeError(f"RSL-RL source differs from the study revision: {path}")
     sys.path.insert(0, str(directory))

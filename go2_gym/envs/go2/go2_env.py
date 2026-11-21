@@ -19,10 +19,13 @@ from go2_gym.envs.base.curriculum import RewardThresholdCurriculum
 
 class Go2Env:
     def __init__(self, cfg:Go2EnvConfig, headless: bool = True,
-                 auto_reset: bool = True, episode_timeout: bool = True):
+                 auto_reset: bool = True, episode_timeout: bool = True,
+                 contact_materials=None):
         self.cfg = cfg
         self.auto_reset = auto_reset
         self.episode_timeout = episode_timeout
+        # Optional prescribed materials for paired evaluation, applied before prepare_sim.
+        self._initial_contact_materials = contact_materials
         self.num_envs = self.cfg.num_envs
         if self.num_envs < 1:
             raise ValueError("num_envs must be positive")
@@ -185,6 +188,15 @@ class Go2Env:
             self.contact_materials_np[:, 1] = torch.empty(
                 self.num_envs, device="cpu"
             ).uniform_(*self.cfg.restitution_range).numpy()
+
+        if self._initial_contact_materials is not None:
+            materials = np.asarray(self._initial_contact_materials, dtype=np.float32)
+            if (materials.shape != (self.num_envs, 2)
+                    or not np.isfinite(materials).all()
+                    or (materials[:, 0] < 0).any()
+                    or ((materials[:, 1] < 0) | (materials[:, 1] > 1)).any()):
+                raise ValueError("contact_materials requires N x 2 finite friction/restitution values")
+            self.contact_materials_np = materials.copy()
 
         asset_body_names = self.gym.get_asset_rigid_body_names(self.asset)
         base_index = asset_body_names.index("base")
@@ -884,6 +896,12 @@ class Go2Env:
             2.0 * torch.rand_like(self.observation_noise[env_ids]) - 1.0
         ) * self.noise_scale_vec
 
+    def _get_command_observations(self):
+        commands = self.commands * self.command_scales
+        if self.cfg.gait_free:
+            commands[:, 3:] = 0.0
+        return commands
+
     @torch.no_grad()
     def compute_observations(self, gravity=None, clock=None):
         current_gravity, joint_offset, joint_vel = (
@@ -897,7 +915,7 @@ class Go2Env:
         obs = torch.cat(
             (
                 gravity,                                   # 0:3
-                self.commands * self.command_scales,       # 3:18
+                self._get_command_observations(),          # 3:18
                 joint_offset * self.cfg.dof_pos_scale,      # 18:30
                 joint_vel * self.cfg.dof_vel_scale,         # 30:42
                 self._get_action_history(),                # 42:66
@@ -915,6 +933,11 @@ class Go2Env:
 
         if self.cfg.add_noise:
             obs = obs + self.observation_noise
+
+        if self.cfg.gait_free:
+            # Keep the same 70D network size; behavior and clock slots are padding.
+            obs[:, 6:18] = 0.0
+            obs[:, 66:70] = 0.0
 
         if not torch.isfinite(obs).all().item():
             raise RuntimeError("Nonfinite observations")
@@ -1219,9 +1242,9 @@ class Go2Env:
             raise ValueError("Command curriculum requires command sampling")
 
         self.gait_names = (
-            tuple(GAIT_PHASES)
-            if self.cfg.gaitwise_curricula
-            else ("trot",)
+            ("gait_free",) if self.cfg.gait_free else (
+                tuple(GAIT_PHASES) if self.cfg.gaitwise_curricula else ("trot",)
+            )
         )
 
         bins = self.cfg.curriculum_bins
@@ -1246,6 +1269,12 @@ class Go2Env:
             "stance_length": (*bounds(cfg.behavior_command_sampling, cfg.stance_length_range, 13), 1),
             "aux_reward_coef": (*cfg.auxiliary_reward_range, 1),
         }
+        if cfg.gait_free:
+            # Only vx/vy/wz are sampled; retain the shared 15D storage layout.
+            for column, name in enumerate(ranges):
+                if column >= 3:
+                    value = cfg.default_commands[column]
+                    ranges[name] = (value, value, 1)
         self.command_ranges = ranges
         low = (*cfg.curriculum_initial_low, *(value[0] for value in list(ranges.values())[3:]))
         high = (*cfg.curriculum_initial_high, *(value[1] for value in list(ranges.values())[3:]))

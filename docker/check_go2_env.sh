@@ -3,11 +3,12 @@
 set -euo pipefail
 wtw_repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 wtw_isaacgym_image="${WTW_ISAACGYM_IMAGE:-wtw-go2:isaacgym-p4-cu128-py38}"
-wtw_log_file="$(mktemp /tmp/wtw-go2-env.XXXXXX.log)"
+mkdir -p "${wtw_repo_dir}/outputs/diagnostics"
+wtw_log_file="$(mktemp "${wtw_repo_dir}/outputs/diagnostics/go2-env.XXXXXX.log")"
 chmod a+r "${wtw_log_file}"
 echo "Go2 environment check log: ${wtw_log_file}"
 docker run --rm --gpus all --shm-size=2g \
     --env PYTHONDONTWRITEBYTECODE=1 \
     --mount "type=bind,source=${wtw_repo_dir},target=/workspace,readonly" \
     --workdir /workspace "${wtw_isaacgym_image}" \
-    python -m scripts.check_go2_env 2>&1 | tee "${wtw_log_file}"
+    python -m scripts.diagnostics.check_go2_env 2>&1 | tee "${wtw_log_file}"

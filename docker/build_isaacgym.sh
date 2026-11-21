@@ -31,7 +31,8 @@ docker build --progress=plain --pull=false \
     --tag "${wtw_isaacgym_image}" \
     --file "${wtw_repo_dir}/docker/Dockerfile.isaacgym" "${wtw_repo_dir}/docker"
 
-wtw_log_file="$(mktemp /tmp/wtw-isaacgym.XXXXXX.log)"
+mkdir -p "${wtw_repo_dir}/outputs/diagnostics"
+wtw_log_file="$(mktemp "${wtw_repo_dir}/outputs/diagnostics/isaacgym-build.XXXXXX.log")"
 chmod a+r "${wtw_log_file}"
 echo "GPU simulation log: ${wtw_log_file}"
 # Separate Python processes isolate PhysX teardown between environment counts;

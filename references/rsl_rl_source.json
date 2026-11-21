@@ -2,7 +2,7 @@
   "repository": "https://github.com/leggedrobotics/rsl_rl",
   "tag": "v1.0.2",
   "commit": "2ad79cf0caa85b91721abfe358105f869a784121",
-  "purpose": "Read-only source for the M1 guided PPO study; not installed into the host environment.",
+  "purpose": "Pinned RSL-RL v1.0.2 runtime dependency for PPO/CSE and the guided PPO study; entry points import this local checkout directly.",
   "sha256": {
     "rsl_rl/__init__.py": "5c70c5a865ae3a49f5201bfc873678548b69f3b0ddec4d00bcf8bf28bb24f33d",
     "rsl_rl/algorithms/__init__.py": "b871388670b7f2f7c6b1cc68307df9c63edb91161db685037553039dca1f326a",

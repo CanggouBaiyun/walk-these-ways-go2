@@ -1,6 +1,22 @@
 {
-  "include": ["go2_gym", "go2_gym_learn", "go2_gym_deploy", "scripts", "tests", "typings", "setup.py"],
-  "exclude": ["outputs", "downloads", "references", "build", "dist", "**/__pycache__"],
+  "include": [
+    "go2_gym",
+    "go2_gym_learn",
+    "scripts",
+    "tests",
+    "typings",
+    "setup.py"
+  ],
+  "exclude": [
+    "outputs",
+    "downloads",
+    "references",
+    "build",
+    "dist",
+    "**/__pycache__",
+    ".tensorboard",
+    "evaluation_results"
+  ],
   "extraPaths": [
     ".",
     "references/rsl_rl",

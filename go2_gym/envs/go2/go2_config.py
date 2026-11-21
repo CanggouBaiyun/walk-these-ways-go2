@@ -33,17 +33,29 @@ GAIT_PHASES = {
     "bound": (0.0, 0.0, 0.5),
 }
 
+# Table 1: augmented auxiliary rewards, removed for the gait-free baseline.
+AUGMENTED_REWARD_NAMES = (
+    "tracking_contacts_shaped_force",
+    "tracking_contacts_shaped_vel",
+    "jump",
+    "orientation_control",
+    "raibert_heuristic",
+    "feet_clearance_cmd_linear",
+)
+
 @dataclass
 class Go2EnvConfig:
 
     num_envs: int = 1
+    # False also allows replaying existing WTW checkpoints on this branch.
+    gait_free: bool = False
     default_joint_positions: tuple = REFERENCE_JOINT_POSITIONS
     num_observation_history: int = 30
     env_spacing: float = 2.0
     terrain_num_rows: int = 30
     terrain_num_cols: int = 30
-    terrain_length: float = 1.0
-    terrain_width: float = 1.0
+    terrain_length: float = 5.0
+    terrain_width: float = 5.0
     terrain_horizontal_scale: float = 0.1
     terrain_vertical_scale: float = 0.005
     terrain_center_span: int = 4
@@ -82,7 +94,7 @@ class Go2EnvConfig:
 
     # 按物理步计数，6 × 0.005 = 0.030 s。
     lag_timesteps: int = 6
-    control_type: str = "actuator_net"
+    control_type: str = "P"
 
 
     kp: float = 25.0
@@ -156,8 +168,8 @@ class Go2EnvConfig:
     command_curriculum: bool = False
     gaitwise_curricula: bool = False
     lin_vel_y_range: tuple = (-0.6, 0.6)
-    lin_vel_x_range: tuple = (-5.0, 5.0)
-    ang_vel_yaw_range: tuple = (-5.0, 5.0)
+    lin_vel_x_range: tuple = (-2.5, 2.5)
+    ang_vel_yaw_range: tuple = (-2.0, 2.0)
 
     curriculum_seed: int = 100
     curriculum_bins: tuple = (21, 1, 21)
@@ -209,6 +221,24 @@ class Go2EnvConfig:
         0.25, 0.40,      # 12:14，站距、站长
         0.0,             # 14，辅助奖励系数
     )
+
+    def __post_init__(self):
+        if not self.gait_free:
+            return
+        self.command_sampling = True
+        self.command_curriculum = True
+        self.gaitwise_curricula = False
+        self.behavior_command_sampling = False
+        self.stance_width_sampling = False
+        self.footswing_height_sampling = False
+        self.reward_scales = tuple(
+            (name, scale) for name, scale in self.reward_scales
+            if name not in AUGMENTED_REWARD_NAMES
+        )
+        self.curriculum_thresholds = tuple(
+            (name, threshold) for name, threshold in self.curriculum_thresholds
+            if name in ("tracking_lin_vel", "tracking_ang_vel")
+        )
 
     @property
     def policy_dt(self) -> float:

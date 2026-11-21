@@ -316,7 +316,7 @@ class FootContactFrequency:
 
 def replay_hud_rows(gait, commands, actual, height, gamepad, *, pitch=None,
                     body_height_reference=0.30, edit=None, buttons=None,
-                    actual_frequency=None):
+                    actual_frequency=None, gait_free=False):
     white, cyan, green = (0.92, 0.95, 1.0), (0.35, 0.85, 1.0), (0.45, 1.0, 0.65)
     amber = (1.0, 0.80, 0.35)
     selected = None if edit is None else edit["column"]
@@ -325,19 +325,30 @@ def replay_hud_rows(gait, commands, actual, height, gamepad, *, pitch=None,
     # Display nose-up as positive for both command and measured Euler pitch.
     rows = [
         ("GO2 / " + ("GAMEPAD" if gamepad else "FIXED COMMAND"), cyan),
-        (f"GAIT: {gait.upper()}  FREQ CMD: {commands[4]:.2f} HZ", amber if selected == 4 else white),
-        (f"CMD WIDTH/LENGTH: {commands[12]*100:.1f} / {commands[13]*100:.1f} CM",
-         amber if selected in (12, 13) else white),
         ("          VX      VY      WZ", white),
         ("CMD   " + "  ".join(f"{v:+6.2f}" for v in commands[:3]), cyan),
         ("ACT   " + "  ".join(f"{v:+6.2f}" for v in actual), green),
         ("VX/VY: M/S   WZ: RAD/S", white),
-        (f"BODY H CMD {(body_height_reference+commands[3])*100:.1f}  ACT {height*100:.1f} CM",
-         amber if selected == 3 else white),
-        (f"PITCH UP+ CMD {math.degrees(commands[10]):+.1f}  ACT {pitch_actual} DEG",
-         amber if selected == 10 else white),
-        (f"FOOT LIFT CMD {commands[9]*100:.1f} CM", amber if selected == 9 else white),
     ]
+    if gait_free:
+        rows.insert(1, ("GAIT-FREE / VELOCITY ONLY", white))
+        rows.extend((
+            (f"BODY H ACT {height*100:.1f} CM", white),
+            (f"PITCH UP+ ACT {pitch_actual} DEG", white),
+        ))
+    else:
+        rows[1:1] = [
+            (f"GAIT: {gait.upper()}  FREQ CMD: {commands[4]:.2f} HZ", amber if selected == 4 else white),
+            (f"CMD WIDTH/LENGTH: {commands[12]*100:.1f} / {commands[13]*100:.1f} CM",
+             amber if selected in (12, 13) else white),
+        ]
+        rows.extend((
+            (f"BODY H CMD {(body_height_reference+commands[3])*100:.1f}  ACT {height*100:.1f} CM",
+             amber if selected == 3 else white),
+            (f"PITCH UP+ CMD {math.degrees(commands[10]):+.1f}  ACT {pitch_actual} DEG",
+             amber if selected == 10 else white),
+            (f"FOOT LIFT CMD {commands[9]*100:.1f} CM", amber if selected == 9 else white),
+        ))
     if actual_frequency is not None:
         frequencies = " / ".join("--" if value is None else f"{value:.2f}" for value in actual_frequency)
         rows.extend((
@@ -362,7 +373,7 @@ def replay_hud_rows(gait, commands, actual, height, gamepad, *, pitch=None,
                 controls += f"  {keys['slower']}/{keys['faster']}:FREQ"
             rows.append((controls, cyan))
         footer = f"{keys['reset']}:RESET"
-        if keys.get("gaits", True):
+        if keys.get("gaits", True) and not gait_free:
             footer = "D-PAD:GAIT  " + footer
         rows.append((footer, white))
     return rows

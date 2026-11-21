@@ -41,6 +41,8 @@ venv/
 
 # Experiment artifacts and exported policies
 /outputs/
+/.tensorboard/
+/evaluation_results/
 /runs/
 /logs/
 /checkpoints/
