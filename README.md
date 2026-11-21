@@ -16,8 +16,8 @@
 
 An independent implementation of [Walk These Ways](https://github.com/Improbable-AI/walk-these-ways) for the **Unitree Go2**, referencing the original method and [Teddy-Liao's Go2 implementation](https://github.com/Teddy-Liao/walk-these-ways-go2). The repository includes a vectorized robot environment, PPO/CSE training, a gait-free ablation, interactive replay, and parallel evaluation.
 
-<!-- Add simulation images/GIFs under assets/, for example:
-![Go2 locomotion in Isaac Gym](assets/simulation.gif)
+<!-- Add simulation images/GIFs under docs/assets/, for example:
+![Go2 locomotion in Isaac Gym](docs/assets/simulation.gif)
 For videos, use a GitHub-hosted attachment URL to avoid adding large recordings.
 -->
 
@@ -64,8 +64,8 @@ The supplied build targets the **RTX 5070 Ti / SM120** using Python 3.8, CUDA 12
 git clone --branch baseline https://github.com/CanggouBaiyun/walk-these-ways-go2.git
 cd walk-these-ways-go2
 
-git clone https://github.com/leggedrobotics/rsl_rl.git references/rsl_rl
-git -C references/rsl_rl checkout --detach 2ad79cf0caa85b91721abfe358105f869a784121
+git clone https://github.com/leggedrobotics/rsl_rl.git resources/local/references/rsl_rl
+git -C resources/local/references/rsl_rl checkout --detach 2ad79cf0caa85b91721abfe358105f869a784121
 ```
 
 The branch name `baseline` is historical: **the default training command now runs behavior-conditioned WTW**. Use `--gait-free` explicitly for the ablation. Entry points import the pinned **RSL-RL v1.0.2** checkout directly.
@@ -75,7 +75,7 @@ The branch name `baseline` is historical: **the default training command now run
 Extract the official package to provide:
 
 ```text
-downloads/IsaacGym_Preview_4_Package/isaacgym/python/setup.py
+resources/local/downloads/IsaacGym_Preview_4_Package/isaacgym/python/setup.py
 ```
 
 Then run from a host terminal:
@@ -193,7 +193,7 @@ sudo bash docker/play.sh \
 
 Results go to `outputs/eval_<checkpoint>_<timestamp>/`: `summary.csv`, `tracking.csv`, `manifest.json`, and behavior responses when applicable. Check completion/failure counts alongside tracking errors. Ground boundary exits are separate from robot failures. Steady metrics exclude the first 2 seconds; full-horizon reward scores include startup and assign zero after failure. A configured curriculum boundary may be outside a policy's mastered range.
 
-For CSE diagnosis, pair `--eval-materials randomized` with `--cse-input estimated` and `--cse-input oracle`. The latter feeds true friction/restitution to the fixed actor as a diagnostic; both modes record estimation errors. Posture/contact-schedule metrics are undefined for gait-free policies. Existing local comparison archives are kept in `evaluation_results/` and excluded from Git.
+For CSE diagnosis, pair `--eval-materials randomized` with `--cse-input estimated` and `--cse-input oracle`. The latter feeds true friction/restitution to the fixed actor as a diagnostic; both modes record estimation errors. Posture/contact-schedule metrics are undefined for gait-free policies. Existing local comparison archives are kept in `resources/local/evaluation_results/` and excluded from Git.
 
 ## TensorBoard
 
@@ -205,33 +205,31 @@ bash scripts/tensorboard.sh
 
 Open **http://localhost:6006/#custom_scalars**. The exporter follows the latest `outputs/go2_ppo_pd/` run, synchronizes CSV metrics, and adds checkpoint-based curriculum and learning-rate scalars. Supported charts include episode return/length, mean step reward, value/policy/estimator losses, action standard deviation, and curriculum areas. KL is not recorded by the current exporter.
 
-Set `WTW_TENSORBOARD_PYTHON=/path/to/python` to select the host interpreter. Existing reference curves are optional; set `WTW_TENSORBOARD_REFERENCE_DIR` to their source event directory. `WTW_TENSORBOARD_COMPAT` optionally adds an existing compatibility directory to `PYTHONPATH`. Local events/caches are stored in `.tensorboard/` and excluded from Git. Historical CSVs without timestamps use approximate wall times interpolated from checkpoint times; compare historical runs by **Step**.
+Set `WTW_TENSORBOARD_PYTHON=/path/to/python` to select the host interpreter. Existing reference curves are optional; set `WTW_TENSORBOARD_REFERENCE_DIR` to their source event directory. `WTW_TENSORBOARD_COMPAT` optionally adds an existing compatibility directory to `PYTHONPATH`. Local events/caches are stored in `resources/local/tensorboard/` and excluded from Git. Historical CSVs without timestamps use approximate wall times interpolated from checkpoint times; compare historical runs by **Step**.
 
 ## Repository layout
 
 ```text
-go2_gym/                 Robot environment, rewards, curriculum, wrappers, utilities
-go2_gym_learn/           PPO/CSE networks, algorithm, runner, checkpoint state
-scripts/                 Training, replay, model preparation, TensorBoard
+docker/                  Container builds and host launch scripts
+docs/                    Historical notes, media, licenses and source manifests
+  assets/                README images and simulation media
+  licenses/              Third-party notices
+  references/            Pinned source manifests
+go2_gym/                 Robot environment, rewards, curriculum and utilities
+go2_gym_learn/           PPO/CSE networks, algorithm, runner and checkpoint state
+outputs/                 Local models, checkpoints, logs and evaluations (ignored)
+resources/               Robot descriptions, meshes and actuator network
+  local/                 Local SDKs, reference code, TensorBoard and archives (ignored)
+scripts/                 Training, replay, model preparation and TensorBoard
   diagnostics/           Simulator/model checks and the guided PPO example
-docker/                  Container builds, dependencies, host launch scripts
-resources/               Robot models, meshes, actuator network, asset licenses
-references/              Source manifests and locally obtained reference checkout
-docs/reproduction.md     Historical implementation notes and experiment records
-assets/                  Project images and simulation media
-licenses/                Third-party notices
-tests/                   Model mapping regression tests
-typings/                 Editor stubs for native simulation dependencies
-outputs/                 Local models, checkpoints, logs, and evaluations (ignored)
-evaluation_results/      Local archived comparison summaries (ignored)
-.tensorboard/            Local TensorBoard data and cache (ignored)
+  development/           Model mapping tests and editor type stubs
 ```
 
 Optional checks use existing launchers: `docker/check_go2_joints.sh`, `docker/check_go2_env.sh`, `docker/check_go2_standing.sh`, and `docker/study_ppo.sh`; their logs are kept under `outputs/diagnostics/`. MuJoCo model inspection is available as `python -m scripts.diagnostics.inspect_mujoco_model`. Model/mesh resources, downloaded SDK files, and trained checkpoints are retained locally; trained policies and proprietary SDK packages are not published by Git.
 
 ## Acknowledgements and citation
 
-Thanks to [WTW](https://github.com/Improbable-AI/walk-these-ways), [WTW-Go2](https://github.com/Teddy-Liao/walk-these-ways-go2), [RSL-RL](https://github.com/leggedrobotics/rsl_rl), and [Unitree](https://github.com/unitreerobotics). Pinned references are recorded in [source manifests](references/wtw_sources.json), and robot asset provenance in [SOURCE.json](resources/robots/go2/SOURCE.json).
+Thanks to [WTW](https://github.com/Improbable-AI/walk-these-ways), [WTW-Go2](https://github.com/Teddy-Liao/walk-these-ways-go2), [RSL-RL](https://github.com/leggedrobotics/rsl_rl), and [Unitree](https://github.com/unitreerobotics). Pinned references are recorded in [source manifests](docs/references/wtw_sources.json), and robot asset provenance in [SOURCE.json](resources/robots/go2/SOURCE.json).
 
 ```bibtex
 @inproceedings{margolis2023walk,
@@ -248,4 +246,4 @@ Thanks to [WTW](https://github.com/Improbable-AI/walk-these-ways), [WTW-Go2](htt
 
 ## License
 
-Project code is released under [MIT](LICENSE). Third-party code and assets retain their own licenses: [notices](licenses/NOTICE), [RSL-RL](licenses/rsl_rl), [legged_gym](licenses/legged_gym), [actuator network](resources/actuator_nets/LICENSE), and Go2 [models](resources/robots/go2/LICENSE) / [URDF and meshes](resources/robots/go2/LICENSE.unitree_ros). Isaac Gym is supplied separately under NVIDIA's license.
+Project code is released under [MIT](LICENSE). Third-party code and assets retain their own licenses: [notices](docs/licenses/NOTICE), [RSL-RL](docs/licenses/rsl_rl), [legged_gym](docs/licenses/legged_gym), [actuator network](resources/actuator_nets/LICENSE), and Go2 [models](resources/robots/go2/LICENSE) / [URDF and meshes](resources/robots/go2/LICENSE.unitree_ros). Isaac Gym is supplied separately under NVIDIA's license.

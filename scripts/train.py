@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "references" / "rsl_rl"))
+sys.path.insert(0, str(ROOT / "resources" / "local" / "references" / "rsl_rl"))
 
 # Isaac Gym 必须先于 PyTorch 导入。
 from go2_gym.envs.go2.go2_env import Go2Env

@@ -3,27 +3,22 @@
     "go2_gym",
     "go2_gym_learn",
     "scripts",
-    "tests",
-    "typings",
     "setup.py"
   ],
   "exclude": [
     "outputs",
-    "downloads",
-    "references",
+    "resources/local",
     "build",
     "dist",
-    "**/__pycache__",
-    ".tensorboard",
-    "evaluation_results"
+    "**/__pycache__"
   ],
   "extraPaths": [
     ".",
-    "references/rsl_rl",
-    "downloads/IsaacGym_Preview_4_Package/isaacgym/python",
+    "resources/local/references/rsl_rl",
+    "resources/local/downloads/IsaacGym_Preview_4_Package/isaacgym/python",
     "/opt/isaacgym/python"
   ],
-  "stubPath": "typings",
+  "stubPath": "scripts/development/typings",
   "pythonVersion": "3.8",
   "pythonPlatform": "Linux"
 }

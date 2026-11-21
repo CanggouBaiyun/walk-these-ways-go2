@@ -20,7 +20,7 @@ from tensorboard.compat.proto import event_pb2
 from tensorboard.summary.writer.record_writer import RecordWriter
 
 ROOT = Path(__file__).resolve().parents[1]
-EVENTS = ROOT / ".tensorboard/events"
+EVENTS = ROOT / "resources/local/tensorboard/events"
 TEDDY = Path(os.environ.get(
     "WTW_TENSORBOARD_REFERENCE_DIR", str(ROOT.parent / "wtw_teddy_original/tensorboard/events")
 ))

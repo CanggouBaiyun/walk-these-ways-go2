@@ -16,8 +16,8 @@
 
 面向 **Unitree Go2** 的独立 [Walk These Ways](https://github.com/Improbable-AI/walk-these-ways) 实现，参考原作及 [Teddy-Liao 的 Go2 版本](https://github.com/Teddy-Liao/walk-these-ways-go2)。仓库包含并行机器人环境、PPO/CSE 训练、无步态消融、交互回放和并行定量评测。
 
-<!-- 仿真图片/GIF 放在 assets/，例如：
-![Go2 在 Isaac Gym 中运动](assets/simulation.gif)
+<!-- 仿真图片/GIF 放在 docs/assets/，例如：
+![Go2 在 Isaac Gym 中运动](docs/assets/simulation.gif)
 视频建议使用 GitHub 附件链接，避免提交大型录制文件。
 -->
 
@@ -64,8 +64,8 @@
 git clone --branch baseline https://github.com/CanggouBaiyun/walk-these-ways-go2.git
 cd walk-these-ways-go2
 
-git clone https://github.com/leggedrobotics/rsl_rl.git references/rsl_rl
-git -C references/rsl_rl checkout --detach 2ad79cf0caa85b91721abfe358105f869a784121
+git clone https://github.com/leggedrobotics/rsl_rl.git resources/local/references/rsl_rl
+git -C resources/local/references/rsl_rl checkout --detach 2ad79cf0caa85b91721abfe358105f869a784121
 ```
 
 `baseline` 是历史分支名：**当前默认训练运行完整行为条件 WTW**，无步态消融需要显式添加 `--gait-free`。入口直接导入固定的 **RSL-RL v1.0.2** 源码。
@@ -75,7 +75,7 @@ git -C references/rsl_rl checkout --detach 2ad79cf0caa85b91721abfe358105f869a784
 解压官方包，确保以下文件存在：
 
 ```text
-downloads/IsaacGym_Preview_4_Package/isaacgym/python/setup.py
+resources/local/downloads/IsaacGym_Preview_4_Package/isaacgym/python/setup.py
 ```
 
 在宿主机终端执行：
@@ -193,7 +193,7 @@ sudo bash docker/play.sh \
 
 结果写入 `outputs/eval_<checkpoint>_<timestamp>/`，包括 `summary.csv`、`tracking.csv`、`manifest.json` 和适用时的行为响应表。跟踪误差应结合完成率与失败数查看；越过地形边界与摔倒分开记录。稳态指标去掉前 2 秒，完整时域奖励包含启动过程并在摔倒后补零。课程配置边界可能超出策略已掌握的范围。
 
-CSE 诊断可使用 `--eval-materials randomized`，分别运行 `--cse-input estimated` 与 `--cse-input oracle`。后者将真实摩擦、恢复系数送入固定 Actor，仅用于诊断；两者均记录估计误差。无步态模型的姿态命令/接触计划指标为未定义值。已有本地对比汇总归档保存在 `evaluation_results/`，不提交 Git。
+CSE 诊断可使用 `--eval-materials randomized`，分别运行 `--cse-input estimated` 与 `--cse-input oracle`。后者将真实摩擦、恢复系数送入固定 Actor，仅用于诊断；两者均记录估计误差。无步态模型的姿态命令/接触计划指标为未定义值。已有本地对比汇总归档保存在 `resources/local/evaluation_results/`，不提交 Git。
 
 ## TensorBoard
 
@@ -205,33 +205,31 @@ bash scripts/tensorboard.sh
 
 打开 **http://localhost:6006/#custom_scalars**。导出器跟随最新的 `outputs/go2_ppo_pd/` 运行，实时同步 CSV，并从检查点提取课程和学习率。图表包括回合回报/长度、单步奖励、价值/策略/估计损失、动作标准差和课程面积；当前没有记录 KL。
 
-使用 `WTW_TENSORBOARD_PYTHON=/path/to/python` 指定宿主机解释器。参考实验曲线是可选的，可通过 `WTW_TENSORBOARD_REFERENCE_DIR` 指定来源事件目录；`WTW_TENSORBOARD_COMPAT` 可将已有兼容目录加入 `PYTHONPATH`。事件及缓存保存在 `.tensorboard/`，不提交 Git。没有时间戳的旧 CSV 使用检查点时间插值得到近似墙钟时间，历史实验建议按 **Step** 对比。
+使用 `WTW_TENSORBOARD_PYTHON=/path/to/python` 指定宿主机解释器。参考实验曲线是可选的，可通过 `WTW_TENSORBOARD_REFERENCE_DIR` 指定来源事件目录；`WTW_TENSORBOARD_COMPAT` 可将已有兼容目录加入 `PYTHONPATH`。事件及缓存保存在 `resources/local/tensorboard/`，不提交 Git。没有时间戳的旧 CSV 使用检查点时间插值得到近似墙钟时间，历史实验建议按 **Step** 对比。
 
 ## 目录结构
 
 ```text
-go2_gym/                 机器人环境、奖励、课程、包装器、工具
-go2_gym_learn/           PPO/CSE 网络、算法、Runner、训练状态保存
-scripts/                 训练、回放、模型准备、TensorBoard
+docker/                  镜像构建和宿主机启动脚本
+docs/                    历史笔记、媒体、许可和来源清单
+  assets/                README 图片与仿真媒体
+  licenses/              第三方许可声明
+  references/            固定版本来源清单
+go2_gym/                 机器人环境、奖励、课程和工具
+go2_gym_learn/           PPO/CSE 网络、算法、Runner 和训练状态保存
+outputs/                 本地模型、检查点、日志和评测（Git 忽略）
+resources/               机器人模型、网格和执行器网络
+  local/                 本地 SDK、参考代码、TensorBoard 和归档（Git 忽略）
+scripts/                 训练、回放、模型准备和 TensorBoard
   diagnostics/           仿真/模型检查和 PPO 学习示例
-docker/                  镜像构建、依赖和宿主机启动脚本
-resources/               机器人模型、网格、执行器网络及资源许可
-references/              来源清单及本地获取的参考代码
-docs/reproduction.md     历史实现笔记和实验记录
-assets/                  项目图片与仿真媒体
-licenses/                第三方许可声明
-tests/                   模型关节映射回归检查
-typings/                 原生仿真依赖的编辑器类型存根
-outputs/                 本地模型、检查点、日志、评测（Git 忽略）
-evaluation_results/      本地对比汇总归档（Git 忽略）
-.tensorboard/            本地 TensorBoard 数据和缓存（Git 忽略）
+  development/           模型映射测试和编辑器类型存根
 ```
 
 可选检查沿用 `docker/check_go2_joints.sh`、`docker/check_go2_env.sh`、`docker/check_go2_standing.sh` 和 `docker/study_ppo.sh`，日志集中写入 `outputs/diagnostics/`；MuJoCo 模型检查入口为 `python -m scripts.diagnostics.inspect_mujoco_model`。机器人模型/网格、已下载 SDK 和训练检查点均保留在本地，训练权重与专有 SDK 不随 Git 上传。
 
 ## 致谢与引用
 
-感谢 [WTW](https://github.com/Improbable-AI/walk-these-ways)、[WTW-Go2](https://github.com/Teddy-Liao/walk-these-ways-go2)、[RSL-RL](https://github.com/leggedrobotics/rsl_rl) 和 [Unitree](https://github.com/unitreerobotics)。固定参考版本见[来源清单](references/wtw_sources.json)，机器人资源来源见 [SOURCE.json](resources/robots/go2/SOURCE.json)。
+感谢 [WTW](https://github.com/Improbable-AI/walk-these-ways)、[WTW-Go2](https://github.com/Teddy-Liao/walk-these-ways-go2)、[RSL-RL](https://github.com/leggedrobotics/rsl_rl) 和 [Unitree](https://github.com/unitreerobotics)。固定参考版本见[来源清单](docs/references/wtw_sources.json)，机器人资源来源见 [SOURCE.json](resources/robots/go2/SOURCE.json)。
 
 ```bibtex
 @inproceedings{margolis2023walk,
@@ -248,4 +246,4 @@ evaluation_results/      本地对比汇总归档（Git 忽略）
 
 ## 许可证
 
-项目代码采用 [MIT](LICENSE)。第三方代码和资源保留各自许可，见[第三方声明](licenses/NOTICE)、[RSL-RL](licenses/rsl_rl)、[legged_gym](licenses/legged_gym)、[执行器网络](resources/actuator_nets/LICENSE)，以及 Go2 [模型](resources/robots/go2/LICENSE) / [URDF 与网格](resources/robots/go2/LICENSE.unitree_ros) 许可。Isaac Gym 需按 NVIDIA 许可单独获取。
+项目代码采用 [MIT](LICENSE)。第三方代码和资源保留各自许可，见[第三方声明](docs/licenses/NOTICE)、[RSL-RL](docs/licenses/rsl_rl)、[legged_gym](docs/licenses/legged_gym)、[执行器网络](resources/actuator_nets/LICENSE)，以及 Go2 [模型](resources/robots/go2/LICENSE) / [URDF 与网格](resources/robots/go2/LICENSE.unitree_ros) 许可。Isaac Gym 需按 NVIDIA 许可单独获取。

@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def load_rsl_source() -> None:
     """Use the same, unmodified source revision that was read in the lessons."""
-    directory = ROOT / "references/rsl_rl"
-    manifest = json.loads((ROOT / "references/rsl_rl_source.json").read_text())
+    directory = ROOT / "resources/local/references/rsl_rl"
+    manifest = json.loads((ROOT / "docs/references/rsl_rl_source.json").read_text())
     for name, expected in manifest["sha256"].items():
         path = directory / name
         if not path.is_file():

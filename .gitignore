@@ -35,14 +35,11 @@ venv/
 /third_party/isaacgym/
 /third_party/IsaacGym_Preview_4_Package/
 
-# Local reference documents; provenance stays in REPRODUCTION.md
-/references/**/*.pdf
-/references/rsl_rl/
+# Local SDKs, reference checkouts, TensorBoard data and evaluation archives
+/resources/local/
 
 # Experiment artifacts and exported policies
 /outputs/
-/.tensorboard/
-/evaluation_results/
 /runs/
 /logs/
 /checkpoints/

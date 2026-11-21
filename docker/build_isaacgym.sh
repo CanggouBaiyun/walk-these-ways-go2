@@ -3,7 +3,7 @@
 set -euo pipefail
 
 wtw_repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-wtw_isaacgym_dir="${WTW_ISAACGYM_DIR:-${wtw_repo_dir}/downloads/IsaacGym_Preview_4_Package/isaacgym}"
+wtw_isaacgym_dir="${WTW_ISAACGYM_DIR:-${wtw_repo_dir}/resources/local/downloads/IsaacGym_Preview_4_Package/isaacgym}"
 wtw_torch_image="${WTW_TORCH_IMAGE:-wtw-go2:torch231-cu128-py38}"
 wtw_isaacgym_image="${WTW_ISAACGYM_IMAGE:-wtw-go2:isaacgym-p4-cu128-py38}"
 for wtw_required_file in python/setup.py python/LICENSE.txt \

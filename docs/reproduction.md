@@ -1,6 +1,6 @@
 # Walk These Ways on Go2：历史复现计划与工作记录
 
-> 历史学习与实验记录。当前功能、默认配置和使用命令以根目录 [英文 README](../README.md) / [中文 README](../README.zh-CN.md) 及代码为准；早期路径与参数按当时状态保留。检查工具现位于 `scripts/diagnostics/`。
+> 历史学习与实验记录。当前功能、默认配置和使用命令以根目录 [英文 README](../README.md) / [中文 README](../README.zh-CN.md) 及代码为准；早期路径与参数按当时状态保留。检查工具现位于 `scripts/diagnostics/`，本地 SDK/参考源码现位于 `resources/local/`，来源清单位于 `docs/references/`。
 
 使用 RTX 5070 Ti 和已开放低层控制的 Go2 Air，逐步实现 Walk These Ways（WTW）的训练、评估与部署。自己实现机器人环境、观测与动作接口、奖励、行为条件、策略扩展和 SDK2 部署；PPO 初期采用固定版本的 RSL-RL，原仓库用于核对方法与接口。
 
@@ -667,8 +667,8 @@ sudo --preserve-env=DISPLAY,XAUTHORITY bash docker/play.sh \
 
 | 原文 | 本地文件 | Git blob SHA-1 |
 | --- | --- | --- |
-| 训练流程，16 页 | [宇树g1强化学习教程（一）训练流程.pdf](../references/g1_RL_tutorial/宇树g1强化学习教程（一）训练流程.pdf) | `b10bb81a15ee1390882fb9806374aeb088886492` |
-| Docker 搭建，11 页 | [宇树G1强化学习教程（二）docker搭建.pdf](../references/g1_RL_tutorial/宇树G1强化学习教程（二）docker搭建.pdf) | `46f849f6554922ca822491a9d4b77303499506f7` |
+| 训练流程，16 页 | [宇树g1强化学习教程（一）训练流程.pdf](../resources/local/references/g1_RL_tutorial/宇树g1强化学习教程（一）训练流程.pdf) | `b10bb81a15ee1390882fb9806374aeb088886492` |
+| Docker 搭建，11 页 | [宇树G1强化学习教程（二）docker搭建.pdf](../resources/local/references/g1_RL_tutorial/宇树G1强化学习教程（二）docker搭建.pdf) | `46f849f6554922ca822491a9d4b77303499506f7` |
 
 下载固定在上游提交 `95837ab9ecb77a703b861e9739d74b02e6d2833d`，两份 Git blob 哈希已核对。PDF 被 `.gitignore` 排除，换电脑可从上游该提交获取。
 
